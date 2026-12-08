@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SkillForge — Master Learning Tracker</title>
+<style>
+:root{
+ --bg:#080b14;--panel:#111827;--panel2:#151e30;--line:rgba(148,163,184,.16);
+ --text:#edf3ff;--muted:#91a0b8;--ai:#38e0a0;--java:#62a5ff;--web:#ffbd59;--other:#b99aff;
+ --shadow:0 22px 55px rgba(0,0,0,.38);
+}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(ellipse at 12% 0%,rgba(56,224,160,.10),transparent 28%),radial-gradient(ellipse at 90% 12%,rgba(98,165,255,.12),transparent 28%),var(--bg);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input{font:inherit}
+.shell{max-width:1440px;margin:auto;padding:28px 26px 70px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:.4px;font-size:18px}
+.brand-mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(145deg,#49efb0,#228bce);display:grid;place-items:center;color:#06131b;font-weight:950;box-shadow:0 8px 25px #38e0a044;transform:rotate(-7deg)}
+.top-actions{display:flex;gap:9px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#151e2e;color:var(--text);padding:10px 14px;border-radius:11px;cursor:pointer;transition:.2s}
+.btn:hover{transform:translateY(-2px);border-color:#6c8db8;background:#1b2940}
+.btn.primary{background:linear-gradient(135deg,#38e0a0,#36a9d9);color:#06131b;border:0;font-weight:800}
+.hero{position:relative;overflow:hidden;padding:38px;border:1px solid rgba(135,164,205,.2);border-radius:25px;background:linear-gradient(125deg,rgba(22,37,57,.96),rgba(14,21,37,.94));box-shadow:var(--shadow);transform-style:preserve-3d}
+.hero:before{content:"";position:absolute;width:330px;height:330px;border-radius:50%;right:-70px;top:-180px;background:radial-gradient(circle,rgba(56,224,160,.25),transparent 68%);filter:blur(5px)}
+.hero:after{content:"";position:absolute;width:220px;height:220px;border-radius:45px;right:110px;bottom:-160px;border:1px solid #62a5ff33;transform:rotate(35deg);box-shadow:0 0 0 22px #62a5ff08,0 0 0 44px #62a5ff06}
+.eyebrow{color:var(--ai);text-transform:uppercase;letter-spacing:2.4px;font-size:11px;font-weight:850}
+h1{font-size:clamp(32px,5vw,54px);line-height:1.05;letter-spacing:-1.8px;margin:12px 0}
+.grad{background:linear-gradient(90deg,#eafff5,#7ef0c2 45%,#7eb8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:680px;color:#aab8cc;margin:14px 0 25px}
+.hero-stats{display:flex;gap:12px;flex-wrap:wrap;position:relative;z-index:1}
+.stat{min-width:135px;padding:13px 16px;border-radius:14px;background:#ffffff08;border:1px solid #ffffff12;backdrop-filter:blur(12px)}
+.stat b{display:block;font-size:23px;letter-spacing:-.5px}.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:22px;margin-top:24px;align-items:start}
+.sidebar{position:sticky;top:18px;background:linear-gradient(160deg,#121c2d,#0e1523);border:1px solid var(--line);border-radius:20px;padding:17px;box-shadow:var(--shadow)}
+.side-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.7px;margin:4px 9px 12px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:1px solid transparent;background:transparent;color:#bdc9dc;border-radius:12px;text-align:left;cursor:pointer;margin:4px 0}
+.nav:hover,.nav.active{background:#ffffff0b;border-color:#ffffff12;color:white}
+.dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 14px currentColor}
+.nav small{margin-left:auto;color:var(--muted)}
+.side-note{border-top:1px solid var(--line);margin-top:18px;padding:16px 8px 5px;color:var(--muted);font-size:12px}
+.content{min-width:0}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:17px}
+.search{flex:1;min-width:190px;background:#111a2a;border:1px solid var(--line);color:var(--text);padding:12px 15px;border-radius:12px;outline:none}
+.search:focus{border-color:#6b9bd4;box-shadow:0 0 0 3px #62a5ff18}
+.filter{background:#111a2a;color:#c9d5e8;border:1px solid var(--line);padding:11px 13px;border-radius:12px}
+.track{margin-bottom:24px;scroll-margin-top:20px}
+.track-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:28px 2px 14px}
+.track-heading{display:flex;align-items:center;gap:12px}
+.track-icon{width:43px;height:43px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:#ffffff0b;border:1px solid var(--line);box-shadow:0 8px 22px #0005}
+.track h2{margin:0;font-size:23px;letter-spacing:-.6px}.track-sub{color:var(--muted);font-size:12px}
+.track-progress{color:var(--muted);font-size:12px;white-space:nowrap}
+.bar{height:7px;background:#ffffff0c;border-radius:20px;overflow:hidden;margin:0 2px 15px}
+.bar>i{display:block;height:100%;width:0;border-radius:20px;transition:width .3s}
+.module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.module{background:linear-gradient(145deg,rgba(22,32,51,.98),rgba(15,23,38,.98));border:1px solid var(--line);border-radius:17px;padding:17px 17px 13px;box-shadow:0 12px 28px #0003;transition:transform .22s,border-color .22s,box-shadow .22s;transform-style:preserve-3d}
+.module:hover{transform:translateY(-4px) perspective(900px) rotateX(1deg);border-color:#ffffff30;box-shadow:0 20px 38px #0005}
+.module-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:11px}
+.module h3{font-size:14px;margin:0 0 3px}.module-count{font-size:11px;color:var(--muted);white-space:nowrap}
+.items{display:grid;gap:7px}
+.item{display:flex;align-items:flex-start;gap:9px;padding:7px 8px;border-radius:9px;color:#c4cee0;font-size:12.5px;cursor:pointer;transition:.15s}
+.item:hover{background:#ffffff08}
+.item input{appearance:none;flex:0 0 15px;width:15px;height:15px;margin:2px 0 0;border:1px solid #718099;border-radius:5px;background:#0c1422;cursor:pointer;position:relative}
+.item input:checked{background:var(--accent);border-color:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 45%,transparent)}
+.item input:checked:after{content:"✓";position:absolute;color:#06131b;font-weight:950;font-size:11px;left:2px;top:-1px}
+.item.done span{text-decoration:line-through;color:#718099}
+.empty{display:none;padding:35px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:15px}
+.footer{margin-top:34px;color:#74839a;text-align:center;font-size:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:flex;gap:5px;overflow:auto;align-items:center}.side-title,.side-note{display:none}.nav{min-width:max-content;margin:0}.module-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.shell{padding:17px 13px 45px}.hero{padding:25px 21px}.module-grid{grid-template-columns:1fr}.track h2{font-size:20px}.topbar{align-items:flex-start}.top-actions .btn{padding:8px 10px;font-size:12px}}
+</style>
+</head>
+<body>
+<div class="shell">
+ <header class="topbar">
+  <div class="brand"><div class="brand-mark">SF</div><span>SKILLFORGE <span style="color:#8292aa;font-weight:500">/ MASTER TRACK</span></span></div>
+  <div class="top-actions">
+   <button class="btn" id="exportBtn">Export progress</button>
+   <button class="btn" id="resetBtn">Reset checklist</button>
+  </div>
+ </header>
+ <section class="hero">
+  <div class="eyebrow">Your long-term roadmap · beginner to industry-ready</div>
+  <h1>Build skills.<br><span class="grad">Build your future.</span></h1>
+  <p>One structured learning system for Artificial Intelligence, Java & DSA, Full-Stack Web Development and essential Computer Science. Tick topics as you learn and watch your progress grow.</p>
+  <div class="hero-stats">
+   <div class="stat"><b id="totalTopics">0</b><span>Learning checkpoints</span></div>
+   <div class="stat"><b id="completedTopics">0</b><span>Completed</span></div>
+   <div class="stat"><b id="overallPercent">0%</b><span>Overall progress</span></div>
+   <div class="stat"><b>4</b><span>Learning tracks</span></div>
+  </div>
+ </section>
+ <div class="layout">
+  <aside class="sidebar">
+   <div class="side-title">Your learning tracks</div>
+   <button class="nav active" data-target="ai"><i class="dot" style="color:var(--ai);background:var(--ai)"></i> AI & Python <small id="nav-ai">0%</small></button>
+   <button class="nav" data-target="java"><i class="dot" style="color:var(--java);background:var(--java)"></i> Java & DSA <small id="nav-java">0%</small></button>
+   <button class="nav" data-target="web"><i class="dot" style="color:var(--web);background:var(--web)"></i> Web Development <small id="nav-web">0%</small></button>
+   <button class="nav" data-target="other"><i class="dot" style="color:var(--other);background:var(--other)"></i> Other CS Skills <small id="nav-other">0%</small></button>
+   <div class="side-note">Progress is saved automatically in this browser on this device. Use Export progress to keep a backup.</div>
+  </aside>
+  <main class="content">
+   <div class="toolbar">
+    <input class="search" id="search" placeholder="Search any topic, tool or concept…" aria-label="Search topics">
+    <select class="filter" id="statusFilter"><option value="all">All topics</option><option value="todo">Not completed</option><option value="done">Completed</option></select>
+   </div>
+   <div id="tracks"></div>
+   <div class="empty" id="empty">No matching topics. Try another search.</div>
+  </main>
+ </div>
+ <div class="footer">SKILLFORGE · Consistency over speed · Learn → Build → Practice → Revise</div>
+</div>
+<script>
+const tracks = [
+{ id:"ai", title:"AI & Python", subtitle:"Python foundations → ML → Deep Learning → Generative & Agentic AI", icon:"✦", color:"var(--ai)", modules:[
+["Level 1 · Python Programming",["Python introduction and installation","Variables and constants","Data types and type conversion","Operators","Input and output","Conditional statements","For and while loops","Strings and string methods","Lists, tuples, sets and dictionaries","List and dictionary comprehensions","Functions and arguments","Lambda functions","Recursion","Modules and packages","Exception handling","File handling","Python OOP: classes and objects","Iterators and generators","Decorators","Regular expressions","Virtual environments and pip","Working with APIs and JSON","Asynchronous programming basics"]],
+["Level 2 · Python for Data Science",["NumPy fundamentals","Arrays, indexing and slicing","Array operations and broadcasting","Pandas Series and DataFrames","Data cleaning and missing values","Data manipulation","Matplotlib","Seaborn","Data visualization","CSV and Excel data handling","Exploratory Data Analysis (EDA)"]],
+["Level 3 · Mathematics for AI",["Scalars, vectors and matrices","Matrix operations and multiplication","Dot product","Eigenvalues and eigenvectors","Functions and graphs","Derivatives","Partial derivatives","Chain rule","Gradients","Basic probability","Conditional probability","Bayes' theorem","Random variables","Mean, median and mode","Variance and standard deviation","Probability distributions","Correlation","Hypothesis testing","Loss functions","Gradient descent"]],
+["Level 4 · Machine Learning",["AI vs ML vs Deep Learning","Supervised learning","Unsupervised learning","Reinforcement learning fundamentals","Regression","Linear regression","Logistic regression","Decision trees","Random forests","K-Nearest Neighbors","Support Vector Machines","Naive Bayes","K-Means clustering","Principal Component Analysis (PCA)","Feature engineering and selection","Data preprocessing","Train/test split","Cross-validation","Overfitting and underfitting","Bias and variance","Model evaluation metrics","Scikit-learn","Model deployment basics"]],
+["Level 5 · Deep Learning",["Neural networks","Perceptrons","Activation functions","Forward propagation","Backpropagation","Loss functions","Optimizers","Gradient descent variants","Artificial Neural Networks (ANN)","Convolutional Neural Networks (CNN)","Recurrent Neural Networks (RNN)","LSTM and GRU","Attention mechanism","PyTorch or TensorFlow","Model training and evaluation"]],
+["Level 6 · Natural Language Processing",["Text preprocessing","Tokenization","Stemming and lemmatization","Stop words","Bag of Words","TF-IDF","Word embeddings","Word2Vec","GloVe","Sequence models","Attention","Language modelling","Transformers"]],
+["Level 7 · Large Language Models",["What are LLMs?","Transformer architecture","Encoder and decoder","Self-attention","Multi-head attention","Positional encoding","Tokenizers","Embeddings","Pretraining","Fine-tuning","Instruction tuning","Prompt engineering","Context windows","Temperature and sampling","Open-source and closed models","Quantization","LoRA and QLoRA","Model evaluation","Hugging Face ecosystem"]],
+["Level 8 · Generative AI",["Generative AI fundamentals","LLM APIs","Prompt engineering","Structured outputs","Function and tool calling","Embeddings","Vector databases","Retrieval-Augmented Generation (RAG)","Chunking strategies","Document processing","Reranking","RAG evaluation","Multimodal AI","Image generation fundamentals","Audio and speech AI","AI application development","LLM application evaluation","Guardrails and safety","Cost and latency optimization"]],
+["Level 9 · Agentic AI",["AI agent fundamentals","Agent architecture","Tool use","Planning and reasoning","Memory systems","State management","Workflow orchestration","Multi-agent systems","Agent communication","Human-in-the-loop","LangChain","LangGraph","Agent evaluation","Agent observability","Security and permissions","Production deployment"]],
+["Level 10 · AI Engineering & Deployment",["FastAPI","REST APIs","Model serving","Docker","Cloud deployment","GPU and inference basics","Experiment tracking","ML pipelines","Monitoring","Versioning","MLOps fundamentals","AI application security"]]
+]},
+{ id:"java", title:"Java & DSA", subtitle:"Java fundamentals → OOP → Advanced Java → Data Structures & Algorithms", icon:"⌘", color:"var(--java)", modules:[
+["Level 1 · Java Fundamentals",["Introduction to Java","JDK, JRE and JVM","Install Java and configure IDE","Java program structure","Variables and constants","Primitive and non-primitive data types","Type casting","Operators","Input and output","Conditional statements","Loops and nested loops","Pattern programming","Methods","Method overloading","One-dimensional arrays","Two-dimensional arrays","Strings and String methods","StringBuilder and StringBuffer","Command-line arguments"]],
+["Level 2 · OOP in Java",["Classes and objects","Constructors","Constructor overloading","this keyword","static keyword","Encapsulation","Inheritance","Types of inheritance","Polymorphism","Method overriding","Abstraction","Abstract classes","Interfaces","Access modifiers","super keyword","Packages","Association","Aggregation","Composition","Inner classes","Object class"]],
+["Level 3 · Advanced Java",["Exception handling","Checked and unchecked exceptions","Custom exceptions","Collections Framework","List, Set and Map","ArrayList and LinkedList","HashSet and TreeSet","HashMap and TreeMap","Iterator and ListIterator","Generics","Wrapper classes","Autoboxing and unboxing","Enum","Lambda expressions","Functional interfaces","Stream API","Method references","Optional class","File handling","Serialization","Multithreading","Thread lifecycle","Synchronization","ExecutorService","Concurrency basics","JDBC","Maven","Logging","JUnit","JVM memory management","Garbage collection","Basic design patterns"]],
+["Level 4 · DSA Fundamentals",["What is DSA?","Time complexity","Space complexity","Big O notation","Best, average and worst cases","Arrays","Strings","Two-pointer technique","Sliding window","Prefix sums","Hashing","Linear search","Binary search","Bubble sort","Selection sort","Insertion sort","Merge sort","Quick sort"]],
+["Level 5 · Intermediate DSA",["Recursion","Backtracking","Linked lists","Singly linked list","Doubly linked list","Circular linked list","Stacks","Queues","Circular queues","Deque","Hash tables","Trees","Binary trees","Binary Search Trees","Tree traversals","Heaps","Priority queues","Tries"]],
+["Level 6 · Advanced DSA",["Greedy algorithms","Dynamic programming","1D and 2D DP","Graphs","Graph representations","BFS","DFS","Topological sorting","Shortest path algorithms","Dijkstra's algorithm","Bellman-Ford","Floyd-Warshall","Minimum spanning trees","Prim's algorithm","Kruskal's algorithm","Disjoint Set Union (DSU)","Advanced backtracking","Bit manipulation","Segment trees","Fenwick trees (BIT)","Advanced binary search"]],
+["Level 7 · Placement Preparation",["Striver A2Z DSA Sheet","LeetCode problem solving","GeeksforGeeks practice","Topic-wise coding challenges","Easy, medium and selected hard problems","Timed coding tests","Debugging","Writing optimized code","Explaining your approach","Interview-style problem solving"]]
+]},
+{ id:"web", title:"Web Development", subtitle:"HTML & CSS → JavaScript → React → Java backend → Full-stack deployment", icon:"◎", color:"var(--web)", modules:[
+["Level 1 · HTML",["Introduction to web development","How websites work","Client and server","HTML document structure","Tags and elements","Headings and paragraphs","Links and images","Lists","Tables","Forms and input fields","Semantic HTML","Audio and video","HTML attributes","HTML5 features","Accessibility basics"]],
+["Level 2 · CSS",["CSS introduction","Inline, internal and external CSS","Selectors","Colors and backgrounds","Typography","Box model","Margin and padding","Borders","Display properties","Positioning","Flexbox","CSS Grid","Pseudo-classes and elements","Transitions","Transforms","Animations","Responsive web design","Media queries","CSS variables","CSS architecture","Tailwind CSS"]],
+["Level 3 · JavaScript",["var, let and const","Data types","Operators","Conditions","Loops","Functions","Arrays and objects","Array methods","String methods","Scope","Hoisting","Closures","Callbacks","Higher-order functions","DOM manipulation","Events and event listeners","Event bubbling and delegation","Form validation","JSON","Local storage and session storage","Error handling","Promises","Async and await","Fetch API","ES6+ features","Modules","Browser developer tools"]],
+["Level 4 · React.js",["React fundamentals","JSX","Components","Props","State","Events","Conditional rendering","Lists and keys","Hooks","useState","useEffect","useRef","useContext","useReducer","Custom hooks","React Router","Forms","API integration","Context API","State management","Redux Toolkit basics","Performance optimization","Error boundaries","React project structure"]],
+["Level 5 · Frontend Professional Skills",["Responsive layouts","Mobile-first development","UI/UX fundamentals","Figma basics","Component libraries","Material UI or shadcn/ui","Accessibility","SEO fundamentals","Web performance","Browser compatibility","Frontend testing"]],
+["Level 6 · Java Backend Development",["Backend fundamentals","HTTP and HTTPS","Request and response","REST API architecture","Spring Framework basics","Dependency Injection","Spring Boot","Project structure","Controllers","Services","Repositories","Spring MVC","Spring Data JPA","Hibernate","Entity relationships","DTOs","Validation","Exception handling","RESTful APIs","Pagination and sorting","File uploads","Logging","Swagger/OpenAPI"]],
+["Level 7 · Authentication & Security",["Authentication vs authorization","Login and registration","Password hashing","Sessions and cookies","JWT authentication","Role-based access control","Spring Security","CORS","CSRF","Input validation","SQL injection prevention","XSS prevention","API security","Environment variables"]],
+["Level 8 · Database Integration",["Relational database integration","PostgreSQL or MySQL","JDBC","Spring Data JPA","Hibernate ORM","Database relationships","Transactions","Connection pooling","Database migrations","Query optimization","Indexing"]],
+["Level 9 · Full-Stack Development",["Connect React frontend to Spring Boot backend","Integrate REST APIs","Login and registration workflows","Protected routes","Role-based dashboards","Database operations","File and image uploads","Form validation","Notifications","Error handling","Frontend and backend deployment","Production environment configuration"]],
+["Level 10 · Testing & Deployment",["JUnit","Mockito","Spring Boot testing","React testing fundamentals","API testing using Postman","Integration testing","Git-based collaboration","Docker fundamentals","CI/CD basics","Cloud deployment","Domain and hosting","Monitoring and logs"]]
+]},
+{ id:"other", title:"Other Essential CS Skills", subtitle:"Core computer science → engineering practices → cloud & system design", icon:"◇", color:"var(--other)", modules:[
+["Level 1 · OOP Concepts & Design",["Procedural vs object-oriented programming","Classes and objects","Encapsulation","Abstraction","Inheritance","Polymorphism","Method overloading","Method overriding","Constructors","Access modifiers","Static and non-static members","Interfaces","Abstract classes","Association","Aggregation","Composition","Coupling and cohesion","SOLID principles","Real-world OOP examples","Basic design patterns"]],
+["Level 2 · DBMS",["Introduction to databases","DBMS vs RDBMS","Database architecture","Database models","Relational databases","Tables, rows and columns","Primary keys","Foreign keys","Candidate keys","Super keys","Composite keys","Constraints","Relationships","ER diagrams","Normalization","1NF, 2NF, 3NF and BCNF","Functional dependencies","Transactions","ACID properties","Concurrency control","Database indexing","B-Trees and B+ Trees","Views","Stored procedures","Triggers","Query optimization","Database recovery","Deadlocks","NoSQL fundamentals","SQL vs NoSQL"]],
+["Level 3 · SQL Practical Skills",["Database creation","Table creation","INSERT","SELECT","UPDATE","DELETE","WHERE","ORDER BY","GROUP BY","HAVING","DISTINCT","Aggregate functions","INNER JOIN","LEFT JOIN","RIGHT JOIN","FULL OUTER JOIN","SELF JOIN","Subqueries","Nested queries","CTEs","UNION and UNION ALL","CASE statements","Window functions","Ranking functions","Indexes","Transactions","COMMIT and ROLLBACK","Complex SQL queries"]],
+["Level 4 · Operating Systems",["Introduction to operating systems","Functions of an OS","Types of operating systems","Kernel and shell","System calls","Processes","Process states","Process Control Block (PCB)","Process scheduling","CPU scheduling algorithms","FCFS","SJF","Round Robin","Priority scheduling","Threads","Multithreading","Process vs thread","Context switching","Inter-process communication","Synchronization","Critical section","Mutex and semaphore","Deadlocks","Deadlock prevention and avoidance","Memory management","Paging","Segmentation","Virtual memory","Page replacement algorithms","Fragmentation","File systems","Disk scheduling","Cache memory fundamentals"]],
+["Level 5 · Computer Networks",["Introduction to networking","LAN, MAN and WAN","Network topologies","OSI model","TCP/IP model","Networking layers","IP addressing","IPv4 and IPv6","Public and private IP","Subnetting fundamentals","MAC addresses","ARP","DNS","DHCP","TCP and UDP","TCP three-way handshake","HTTP and HTTPS","HTTP methods","HTTP status codes","REST APIs","Network ports","Routers and switches","Firewalls","Routing","NAT","SSL/TLS","Cookies and sessions","Client-server architecture","Basic network security"]],
+["Level 6 · Software Engineering",["Software Development Life Cycle (SDLC)","Waterfall model","Agile methodology","Scrum","Sprint planning","Requirements gathering","Functional requirements","Non-functional requirements","Software architecture","Design documentation","UML diagrams","Use-case diagrams","Class diagrams","Sequence diagrams","Software testing","Unit testing","Integration testing","System testing","Regression testing","Black-box testing","White-box testing","Debugging","Code reviews","Version control","Documentation"]],
+["Level 7 · Git & GitHub",["What is Git?","What is GitHub?","Git installation","Repository creation","git init","git clone","git add","git commit","git push","git pull","git fetch","git status","git log","Branching","Merging","Merge conflicts","Pull requests","Forking","Issues","README files",".gitignore","Collaboration workflows","GitHub portfolio management"]],
+["Level 8 · Linux & Command Line",["What is Linux?","Linux distributions","Linux file system","Terminal basics","pwd, ls and cd","mkdir and rmdir","touch and cat","cp and mv","rm","grep and find","chmod and chown","File permissions","Users and groups","Processes","ps and kill","Package management","Environment variables","Shell scripting basics","Bash","SSH","Networking commands","Logs and troubleshooting"]],
+["Level 9 · Cloud & DevOps",["Cloud computing introduction","IaaS, PaaS and SaaS","Public, private and hybrid cloud","AWS fundamentals","EC2","S3","IAM","Lambda","RDS","Cloud networking basics","Docker","Containers and images","Docker Compose","Kubernetes fundamentals","CI/CD","GitHub Actions","Deployment pipelines","Monitoring","Logging","Infrastructure fundamentals"]],
+["Level 10 · System Design",["What is system design?","Functional and non-functional requirements","Client-server architecture","Monolithic vs microservices","Scalability","Availability","Reliability","Load balancing","Caching","Database scaling","Replication","Sharding","Message queues","REST vs event-driven architecture","Rate limiting","API gateway","Basic distributed systems","CAP theorem","Design a URL shortener","Design a chat application","Design a simple e-commerce system"]],
+["Level 11 · Additional Industry Skills",["API development: REST, JSON, HTTP and Postman","Testing: JUnit, Mockito, Postman and debugging","Security: authentication, authorization and OWASP basics","Problem solving and logical thinking","Technical documentation and README writing","GitHub collaboration and code reviews","Communication and explaining technical concepts","Resume and project presentation","LinkedIn and developer portfolio"]]
+]}
+];
+const STORAGE_KEY="skillforge-master-progress-v1";
+let progress={};
+try{progress=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}")}catch(e){progress={}}
+const tracksEl=document.getElementById("tracks");
+function key(t,m,item){return t.id+"|"+m+"|"+item}
+function allItems(){return tracks.flatMap(t=>t.modules.flatMap((m,mi)=>m[1].map(item=>({t,mi,item}))))}
+function isDone(k){return !!progress[k]}
+function trackStats(t){
+ let all=t.modules.reduce((n,m)=>n+m[1].length,0),done=t.modules.reduce((n,m,mi)=>n+m[1].filter(x=>isDone(key(t,mi,x))).length,0);
+ return {all,done,pct:all?Math.round(done/all*100):0}
+}
+function render(){
+ tracksEl.innerHTML="";
+ const query=document.getElementById("search").value.trim().toLowerCase();
+ const filter=document.getElementById("statusFilter").value;
+ let visible=0;
+ tracks.forEach(t=>{
+  const stat=trackStats(t);
+  const section=document.createElement("section");section.className="track";section.id=t.id;
+  section.style.setProperty("--accent",t.color);
+  const head=document.createElement("div");head.className="track-head";
+  head.innerHTML=`<div class="track-heading"><div class="track-icon" style="color:${t.color}">${t.icon}</div><div><h2>${t.title}</h2><div class="track-sub">${t.subtitle}</div></div></div><div class="track-progress">${stat.done} / ${stat.all} · ${stat.pct}%</div>`;
+  section.appendChild(head);
+  const bar=document.createElement("div");bar.className="bar";bar.innerHTML=`<i style="background:${t.color};width:${stat.pct}%"></i>`;section.appendChild(bar);
+  const grid=document.createElement("div");grid.className="module-grid";
+  t.modules.forEach((mod,mi)=>{
+   const matching=mod[1].filter(item=>{
+    const d=isDone(key(t,mi,item));
+    return (!query||(item+" "+mod[0]+" "+t.title).toLowerCase().includes(query))&&(filter==="all"||(filter==="done"&&d)||(filter==="todo"&&!d));
+   });
+   if(!matching.length)return;
+   visible+=matching.length;
+   const card=document.createElement("article");card.className="module";card.style.setProperty("--accent",t.color);
+   const count=mod[1].filter(x=>isDone(key(t,mi,x))).length;
+   card.innerHTML=`<div class="module-top"><div><h3>${mod[0]}</h3></div><span class="module-count">${count}/${mod[1].length}</span></div>`;
+   const items=document.createElement("div");items.className="items";
+   matching.forEach(item=>{
+    const k=key(t,mi,item),done=isDone(k),label=document.createElement("label");label.className="item"+(done?" done":"");
+    const cb=document.createElement("input");cb.type="checkbox";cb.checked=done;cb.setAttribute("aria-label",item);
+    cb.addEventListener("change",()=>{if(cb.checked)progress[k]=true;else delete progress[k];save();render()});
+    const span=document.createElement("span");span.textContent=item;label.append(cb,span);items.appendChild(label);
+   });
+   card.appendChild(items);grid.appendChild(card);
+  });
+  if(grid.children.length){section.appendChild(grid);tracksEl.appendChild(section)}
+ });
+ document.getElementById("empty").style.display=visible?"none":"block";
+ updateStats();
+}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(progress))}
+function updateStats(){
+ const total=allItems().length,done=allItems().filter(x=>isDone(key(x.t,x.mi,x.item))).length;
+ document.getElementById("totalTopics").textContent=total;
+ document.getElementById("completedTopics").textContent=done;
+ document.getElementById("overallPercent").textContent=Math.round(done/total*100)+"%";
+ tracks.forEach(t=>document.getElementById("nav-"+t.id).textContent=trackStats(t).pct+"%");
+}
+document.getElementById("search").addEventListener("input",render);
+document.getElementById("statusFilter").addEventListener("change",render);
+document.querySelectorAll(".nav").forEach(btn=>btn.addEventListener("click",()=>{
+ document.querySelectorAll(".nav").forEach(b=>b.classList.remove("active"));btn.classList.add("active");
+ document.getElementById(btn.dataset.target).scrollIntoView({behavior:"smooth",block:"start"});
+}));
+document.getElementById("resetBtn").addEventListener("click",()=>{
+ if(confirm("Reset all completed topics? This cannot be undone.")){progress={};save();render()}
+});
+document.getElementById("exportBtn").addEventListener("click",()=>{
+ const payload={exportedAt:new Date().toISOString(),completedTopics:progress,totalTopics:allItems().length};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="skillforge-progress.json";a.click();URL.revokeObjectURL(a.href);
+});
+render();
+</script>
+</body>
+</html>

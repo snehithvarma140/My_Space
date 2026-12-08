@@ -1,0 +1,257 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  /* Core Dark Palette (SkillForge Default) */
+  --bg-main: #080B12;
+  --bg-secondary: #0E1420;
+  --bg-card: #111A29;
+  --bg-elevated: #172235;
+  --accent-primary: #398BFF;
+  --accent-highlight: #65B7FF;
+  --text-main: #F5F8FF;
+  --text-secondary: #9AA9BD;
+  --border-subtle: #25344A;
+  --status-success: #35C98B;
+  --status-warning: #F3B84B;
+  --status-error: #FF647C;
+
+  --glow-blue: 0 0 0 1px rgba(57, 139, 255, 0.25), 0 8px 30px rgba(57, 139, 255, 0.14);
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.35);
+
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  accent-color: var(--accent-primary);
+  scrollbar-color: #2c3f5a #0b101a;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-main: #F4F7FC;
+  --bg-secondary: #EAF0F9;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F8FAFE;
+  --accent-primary: #2574EB;
+  --accent-highlight: #1659C7;
+  --text-main: #0D1526;
+  --text-secondary: #4D607A;
+  --border-subtle: #D5E0EE;
+  --status-success: #189E68;
+  --status-warning: #C98A18;
+  --status-error: #D93E58;
+  --glow-blue: 0 0 0 1px rgba(37, 116, 235, 0.2), 0 8px 24px rgba(37, 116, 235, 0.08);
+  --shadow-card: 0 6px 20px rgba(13, 21, 38, 0.06);
+  scrollbar-color: #b7c6db #eaf0f9;
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--bg-secondary);
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--border-subtle);
+    border-radius: 999px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-block-size: 100%;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-highlight);
+  outline-offset: 2px;
+}
+
+/* Native <dialog> modal scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  padding: 0;
+  max-inline-size: min(94vw, 760px);
+  max-block-size: 88dvh;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(4, 7, 13, 0.74);
+  backdrop-filter: blur(6px);
+}
+
+/* Visually hidden utility (accessible skip links & SR context) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Cards & Surfaces */
+.sf-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.sf-card-interactive:hover {
+  border-color: rgba(101, 183, 255, 0.45);
+  box-shadow: var(--glow-blue);
+}
+
+.sf-elevated {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+}
+
+.sf-input {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  border-radius: 0.625rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sf-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(57, 139, 255, 0.16);
+}
+
+.sf-btn-primary {
+  background: linear-gradient(135deg, var(--accent-primary), #246EE5);
+  color: #FFFFFF;
+  border: 1px solid rgba(101, 183, 255, 0.4);
+  border-radius: 0.625rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 4px 16px rgba(57, 139, 255, 0.28);
+}
+
+.sf-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 22px rgba(57, 139, 255, 0.4);
+}
+
+.sf-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sf-btn-secondary {
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.625rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.sf-btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+  background: rgba(57, 139, 255, 0.1);
+}
+
+/* Animated progress bar */
+.sf-progress-track {
+  background: rgba(154, 169, 189, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sf-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-primary), var(--accent-highlight));
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Skeleton shimmer */
+@keyframes sf-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.sf-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-secondary) 25%,
+    var(--bg-elevated) 50%,
+    var(--bg-secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: sf-shimmer 1.5s infinite linear;
+  border-radius: 0.5rem;
+}
+
+/* Toast popover stack */
+.sf-toast-region {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-end: 1.25rem;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-inline-size: min(92vw, 380px);
+  pointer-events: none;
+}
+
+.sf-toast {
+  pointer-events: auto;
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

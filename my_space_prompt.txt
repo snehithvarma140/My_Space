@@ -1,0 +1,1268 @@
+# BUILD SKILLFORGE — COMPLETE AI-POWERED PERSONAL LEARNING OS
+
+You are acting as a senior full-stack software engineer, product architect, UI/UX designer, database engineer and AI application developer.
+
+Your task is to design and build a complete, production-quality personal learning management website named **SkillForge**.
+
+Do not create a static prototype, simple checklist, or decorative dashboard. Build a real working application with frontend, backend, persistent database, AI integration, resource discovery, analytics and responsive design.
+
+Follow the complete requirements below. Do not remove, simplify or silently skip any feature.
+
+---
+
+## 1. PRODUCT VISION
+
+SkillForge is an AI-powered personal learning operating system designed to manage a student's complete long-term technical learning and placement preparation journey.
+
+It must function as:
+
+- A personal AI learning mentor.
+- A structured technical learning roadmap.
+- A daily AI-generated task planner.
+- A Java and DSA placement tracker.
+- An AI and Generative AI learning platform.
+- A full-stack development tracker.
+- A core computer science learning tracker.
+- A notes and knowledge management system.
+- A health and habit tracker.
+- A learning analytics dashboard.
+- A YouTube and podcast discovery assistant.
+
+The AI must understand the user's progress and continuously adapt the learning plan.
+
+## 2. STRICT NAVIGATION REQUIREMENT
+
+The website must have exactly six sidebar sections, in this exact order:
+
+1. Dashboard
+2. AI
+3. JAVA
+4. Web Development
+5. OTHER
+6. Notes
+
+Do not add any other sidebar sections.
+
+Daily Mission, Health & Habits and Analytics must exist as modules inside the Dashboard. They must NOT become separate pages or sidebar navigation items.
+
+Do not create duplicate navigation rails or duplicate section selectors.
+
+Dashboard must be the default landing page.
+
+## 3. VISUAL DESIGN
+
+Create a premium, futuristic, professional dark interface.
+
+Use this design palette:
+
+- Main background: #080B12
+- Secondary background: #0E1420
+- Card background: #111A29
+- Elevated background: #172235
+- Primary electric blue: #398BFF
+- Highlight blue: #65B7FF
+- Main text: #F5F8FF
+- Secondary text: #9AA9BD
+- Borders: #25344A
+- Success: #35C98B
+- Warning: #F3B84B
+- Error: #FF647C
+
+Use Inter, Manrope or Space Grotesk typography.
+
+The interface must feel like a premium modern SaaS product.
+
+Include:
+- Beautiful sidebar.
+- Clean typography.
+- Rounded cards.
+- Subtle blue glow.
+- Smooth hover effects.
+- Animated progress bars.
+- Interactive charts.
+- Smooth transitions.
+- Modern icons.
+- Consistent spacing.
+- Proper empty states.
+- Skeleton loading.
+- Toast notifications.
+- Responsive layouts.
+
+Avoid a generic admin-dashboard appearance, excessive gradients, excessive neon and unnecessary animations.
+
+Desktop should have a main Dashboard area and a right-side learning roadmap panel. On mobile, stack content vertically and use a collapsible sidebar.
+
+## 4. DASHBOARD
+
+Build the Dashboard as the central control panel.
+
+At the top, display:
+- SkillForge branding.
+- Current date and day.
+- Greeting.
+- Learning cycle status.
+- Learning day number.
+- Overall learning progress.
+- Notifications.
+- Settings/profile access.
+
+### START THIS DAY BUTTON
+
+Place a prominent START THIS DAY button at the top of the Dashboard.
+
+Before starting:
+- Show the current date.
+- Show a welcome message.
+- Explain that starting activates the learning journey.
+
+On clicking:
+1. Save the exact local start date and timestamp.
+2. Create an active learning cycle.
+3. Set learning day number to Day 1.
+4. Generate the first daily learning plan.
+5. Generate daily tasks across the four learning tracks.
+6. Initialize daily habit and water records.
+7. Generate appropriate learning resources.
+8. Activate all progress tracking.
+
+After starting:
+- The journey must remain active across refreshes, browser restarts and future visits.
+- There must be no Stop or Pause button.
+- Closing the browser must not stop the journey.
+- Missed days must be preserved in history.
+- The day number must be calculated from the original start date and configured local timezone.
+- The normal Start button must not restart an active journey.
+
+Provide Restart Journey only inside Settings.
+
+Restarting must require confirmation, archive the previous learning cycle, create a new cycle, reset active-cycle progress and preserve all previous records. Never silently delete history.
+
+### DASHBOARD MODULES
+
+Include:
+
+A. Daily Mission
+B. Health & Habits
+C. Analytics
+D. Right-side Learning Roadmap
+E. Notes shortcut
+F. Overall learning progress
+G. Today's study time
+H. Streak and consistency
+
+### DAILY MISSION
+
+Display AI-generated daily tasks with:
+- Task name.
+- Description.
+- Learning track.
+- Topic.
+- Duration.
+- Priority.
+- Difficulty.
+- Resource link.
+- Status.
+- Start task.
+- Complete task.
+- Notes.
+
+Statuses:
+- Not started.
+- In progress.
+- Completed.
+- Missed.
+
+Task completion must update the relevant topic progress, daily progress and analytics.
+
+### HEALTH & HABITS
+
+Water tracker:
+- Default goal: 8 glasses.
+- Add/remove water.
+- Editable goal.
+- Daily progress.
+- Historical records.
+
+Exercise tracker:
+- Exercise name.
+- Type.
+- Duration.
+- Date.
+- Notes.
+- Daily and weekly summaries.
+
+Habit tracker:
+- Wake up on time.
+- Study according to plan.
+- Coding practice.
+- Revision.
+- Exercise.
+- Drink water.
+- Avoid distractions.
+- Sleep on time.
+
+Allow adding, editing and deleting custom habits.
+
+### ANALYTICS
+
+Include real, interactive charts for:
+- Overall learning progress.
+- AI progress.
+- Java and DSA progress.
+- Web Development progress.
+- OTHER progress.
+- Daily study hours.
+- Weekly study time.
+- Completed and missed tasks.
+- DSA problems solved.
+- Habit consistency.
+- Water history.
+- Learning streak.
+
+Allow 7-day, 30-day, 90-day and all-time views.
+
+Charts must use real database records. Never use hardcoded values as actual user analytics.
+
+### LEARNING ROADMAP
+
+On desktop, display a right-side roadmap panel.
+
+Show:
+- Current learning stage.
+- Current topic.
+- Next topic.
+- Completed topics.
+- Upcoming topics.
+- Weekly learning plan.
+- Track-wise progress.
+- Upcoming milestones.
+
+Clicking a roadmap topic must open its corresponding topic in the correct learning section.
+
+### NOTES SHORTCUT
+
+Add a Notes Pad shortcut that opens the Notes section and allows quick note creation.
+
+## 5. AI SECTION — COMPLETE AI LEARNING ROADMAP
+
+Build a complete hierarchical syllabus with expandable levels, topics and subtopics.
+
+Include the following complete curriculum:
+
+### Python Programming
+- Python setup and environment.
+- Variables and constants.
+- Data types.
+- Type conversion.
+- Operators.
+- Input and output.
+- Conditions.
+- Loops.
+- Strings.
+- Lists.
+- Tuples.
+- Sets.
+- Dictionaries.
+- Comprehensions.
+- Functions.
+- Arguments and parameters.
+- Return statements.
+- Lambda.
+- Scope.
+- Recursion.
+- Modules and packages.
+- Exception handling.
+- Custom exceptions.
+- File handling.
+- CSV and JSON.
+- OOP.
+- Classes and objects.
+- Constructors.
+- Inheritance.
+- Polymorphism.
+- Encapsulation.
+- Abstraction.
+- Iterators.
+- Generators.
+- Decorators.
+- Context managers.
+- Virtual environments.
+- pip.
+- Debugging.
+- Logging.
+- Async basics.
+- APIs and HTTP.
+
+### Data Science
+- NumPy.
+- Pandas.
+- Matplotlib.
+- Seaborn.
+- Data collection.
+- Cleaning.
+- Missing values.
+- Transformation.
+- EDA.
+- Visualization.
+- Jupyter Notebook.
+
+### Mathematics for AI
+Linear algebra:
+- Scalars.
+- Vectors.
+- Matrices.
+- Matrix operations.
+- Matrix multiplication.
+- Dot product.
+- Transpose.
+- Eigenvalues and eigenvectors.
+- SVD basics.
+
+Probability and statistics:
+- Mean, median, mode.
+- Variance.
+- Standard deviation.
+- Probability.
+- Conditional probability.
+- Bayes theorem.
+- Random variables.
+- Distributions.
+- Normal distribution.
+- Correlation.
+- Covariance.
+- Sampling.
+
+Calculus:
+- Functions.
+- Limits.
+- Derivatives.
+- Partial derivatives.
+- Gradients.
+- Chain rule.
+- Gradient descent.
+- Loss functions.
+
+### Machine Learning
+- ML fundamentals.
+- Supervised learning.
+- Unsupervised learning.
+- Reinforcement learning basics.
+- Regression.
+- Classification.
+- Linear regression.
+- Logistic regression.
+- Decision trees.
+- Random forests.
+- SVM.
+- KNN.
+- Naive Bayes.
+- Clustering.
+- K-Means.
+- PCA.
+- Preprocessing.
+- Feature engineering.
+- Model evaluation.
+- Confusion matrix.
+- Precision.
+- Recall.
+- F1 score.
+- Overfitting and underfitting.
+- Cross-validation.
+- Hyperparameter tuning.
+- Scikit-learn.
+- End-to-end projects.
+
+### Deep Learning
+- Neural networks.
+- Neurons and layers.
+- Activation functions.
+- Forward propagation.
+- Backpropagation.
+- Loss functions.
+- Optimizers.
+- Gradient descent.
+- Regularization.
+- Dropout.
+- Batch normalization.
+- TensorFlow or PyTorch.
+- CNN.
+- RNN.
+- LSTM.
+- GRU.
+- Transfer learning.
+- Projects.
+
+### NLP
+- Text preprocessing.
+- Tokenization.
+- Stop words.
+- Stemming.
+- Lemmatization.
+- Bag of Words.
+- TF-IDF.
+- Word embeddings.
+- Word2Vec.
+- GloVe concepts.
+- Sequence models.
+- Attention.
+- Transformers.
+- Encoders and decoders.
+- Positional encoding.
+- Text classification.
+- Sentiment analysis.
+- NER.
+- Summarization.
+- Question answering.
+
+### LLMs
+- LLM fundamentals.
+- Transformer architecture.
+- Tokens.
+- Tokenization.
+- Embeddings.
+- Attention.
+- Pretraining.
+- Fine-tuning.
+- Instruction tuning.
+- Context windows.
+- Temperature and sampling.
+- Prompt engineering.
+- Structured output.
+- Function calling.
+- Tool calling.
+- LLM APIs.
+- Open-source models.
+- Evaluation.
+- Hallucinations.
+- Safety and guardrails.
+
+### Generative AI
+- Generative AI foundations.
+- Prompt engineering.
+- Few-shot and zero-shot prompting.
+- RAG.
+- Embeddings.
+- Vector databases.
+- Semantic search.
+- Chunking.
+- Reranking.
+- RAG evaluation.
+- LangChain.
+- LlamaIndex.
+- Hugging Face.
+- Model APIs.
+- Multimodal AI.
+- Image generation.
+- Audio AI.
+- Video AI concepts.
+- Document AI.
+- Chatbots.
+- Fine-tuning.
+- AI application development.
+- Deployment.
+
+### Agentic AI
+- Agent fundamentals.
+- Agents versus chatbots.
+- Agent architecture.
+- Reasoning.
+- Planning.
+- Tool calling.
+- Memory.
+- Agent workflows.
+- Multi-agent systems.
+- Planning and execution.
+- Reflection.
+- Human-in-the-loop.
+- LangGraph.
+- MCP concepts.
+- Agent orchestration.
+- Safety.
+- Guardrails.
+- Observability.
+- Testing.
+- Autonomous workflows.
+- Projects.
+
+### AI Engineering
+- FastAPI.
+- Backend development.
+- API integration.
+- Model serving.
+- Docker.
+- Cloud deployment.
+- Environment variables.
+- Logging.
+- Monitoring.
+- Evaluation pipelines.
+- Testing.
+- Cost and latency optimization.
+- Model versioning.
+- CI/CD.
+- Production AI projects.
+
+Include a project tracker:
+- Python mini projects.
+- Data analysis.
+- ML prediction.
+- Deep learning.
+- NLP.
+- LLM chatbot.
+- RAG assistant.
+- AI-powered web app.
+- Agentic AI assistant.
+- Final production AI project.
+
+## 6. JAVA SECTION — JAVA + DSA
+
+Include:
+
+Java fundamentals:
+- JDK, JRE and JVM.
+- Setup.
+- Variables.
+- Data types.
+- Operators.
+- Input/output.
+- Conditions.
+- Loops.
+- Methods.
+- Arrays.
+- Strings.
+- StringBuilder.
+- Multidimensional arrays.
+
+OOP:
+- Classes and objects.
+- Constructors.
+- this.
+- static.
+- Encapsulation.
+- Inheritance.
+- Polymorphism.
+- Overloading.
+- Overriding.
+- Abstraction.
+- Abstract classes.
+- Interfaces.
+- Access modifiers.
+- Packages.
+- final.
+- Inner classes.
+- Exception handling.
+
+Advanced Java:
+- Collections.
+- ArrayList.
+- LinkedList.
+- Stack.
+- Queue.
+- HashMap.
+- HashSet.
+- TreeMap.
+- TreeSet.
+- Generics.
+- Iterators.
+- Comparable and Comparator.
+- Lambda expressions.
+- Streams.
+- Functional interfaces.
+- File handling.
+- Serialization basics.
+- Multithreading.
+- Synchronization.
+- Executors.
+- JDBC.
+- Unit testing.
+- Maven/Gradle basics.
+
+DSA:
+- Complexity analysis.
+- Arrays.
+- Strings.
+- Searching.
+- Binary search.
+- Sorting.
+- Two pointers.
+- Sliding window.
+- Prefix sums.
+- Hashing.
+- Linked lists.
+- Stacks.
+- Queues.
+- Deques.
+- Monotonic stack and queue.
+- Recursion.
+- Backtracking.
+- Trees.
+- Binary search trees.
+- Tree traversals.
+- Heaps.
+- Priority queues.
+- Tries.
+- Segment tree basics.
+- Fenwick tree basics.
+- Graphs.
+- BFS.
+- DFS.
+- Cycle detection.
+- Topological sort.
+- Dijkstra.
+- Bellman-Ford concepts.
+- Minimum spanning trees.
+- Prim.
+- Kruskal.
+- DSU.
+- Greedy.
+- Dynamic programming.
+- Memoization.
+- Tabulation.
+- Bit manipulation.
+- Divide and conquer.
+
+Add placement practice:
+- Topic-wise problem sets.
+- Easy/medium/hard difficulty.
+- Daily coding challenges.
+- Timed tests.
+- Company-style questions.
+- Mock interviews.
+- Revision scheduling.
+
+Create a DSA tracker with problem title, URL, platform, topic, difficulty, attempt count, status, time taken, notes and revision date.
+
+## 7. WEB DEVELOPMENT
+
+Include:
+
+HTML:
+- Fundamentals.
+- Structure.
+- Semantic HTML.
+- Forms.
+- Tables.
+- Media.
+- Accessibility.
+
+CSS:
+- Selectors.
+- Box model.
+- Typography.
+- Display.
+- Positioning.
+- Flexbox.
+- Grid.
+- Responsive design.
+- Media queries.
+- Transitions.
+- Animations.
+- CSS variables.
+
+JavaScript:
+- Variables.
+- Data types.
+- Operators.
+- Conditions.
+- Loops.
+- Functions.
+- Arrays.
+- Objects.
+- Scope.
+- DOM.
+- Events.
+- ES6+.
+- Destructuring.
+- Spread/rest.
+- Promises.
+- Async/await.
+- Fetch.
+- Error handling.
+- Local storage.
+- Modules.
+
+React:
+- Components.
+- JSX.
+- Props.
+- State.
+- Hooks.
+- useState.
+- useEffect.
+- Context.
+- Routing.
+- Forms.
+- API integration.
+- Component architecture.
+- Performance.
+
+Styling:
+- Tailwind CSS.
+- Component libraries.
+- Responsive UI.
+
+Backend:
+- Node.js.
+- npm.
+- Express.
+- REST APIs.
+- HTTP.
+- Middleware.
+- Routing.
+- Authentication.
+- Authorization.
+- JWT.
+- Password hashing.
+- Validation.
+- Error handling.
+- File uploads.
+- API security.
+
+Databases:
+- SQL.
+- PostgreSQL.
+- MySQL concepts.
+- Schema design.
+- Relationships.
+- Keys.
+- Joins.
+- Indexing.
+- Transactions.
+- Query optimization.
+- ORM.
+- Supabase.
+
+Full stack:
+- Frontend/backend integration.
+- Authentication.
+- Database integration.
+- CRUD.
+- Storage.
+- Real-time features.
+- Security.
+- Deployment.
+- Environment configuration.
+
+Testing/deployment:
+- Unit testing.
+- Integration testing.
+- End-to-end testing.
+- Debugging.
+- Git/GitHub.
+- Vercel.
+- Netlify.
+- Backend deployment.
+- Domain/hosting.
+- CI/CD.
+- Performance.
+
+Projects:
+- Portfolio.
+- Landing page.
+- Task management app.
+- Authentication system.
+- Full-stack CRUD app.
+- AI-powered web app.
+- Final full-stack project.
+
+## 8. OTHER — CORE COMPUTER SCIENCE
+
+Include:
+
+OOP:
+- Classes.
+- Objects.
+- Encapsulation.
+- Inheritance.
+- Polymorphism.
+- Abstraction.
+- SOLID principles.
+
+DBMS:
+- Database concepts.
+- Architecture.
+- Relational model.
+- ER diagrams.
+- Normalization.
+- Keys.
+- Constraints.
+- Transactions.
+- ACID.
+- Concurrency.
+- Indexing.
+- Query processing.
+
+SQL:
+- SELECT.
+- INSERT.
+- UPDATE.
+- DELETE.
+- WHERE.
+- ORDER BY.
+- GROUP BY.
+- HAVING.
+- Aggregate functions.
+- Joins.
+- Subqueries.
+- CTEs.
+- Window functions.
+- Views.
+- Indexes.
+- SQL practice.
+
+Operating Systems:
+- Processes.
+- Threads.
+- Scheduling.
+- Synchronization.
+- Semaphores.
+- Deadlocks.
+- Memory management.
+- Virtual memory.
+- Paging.
+- Segmentation.
+- File systems.
+
+Computer Networks:
+- OSI.
+- TCP/IP.
+- IP addressing.
+- Subnetting basics.
+- TCP/UDP.
+- HTTP/HTTPS.
+- DNS.
+- DHCP.
+- Routing.
+- Switching.
+- Security basics.
+
+Software engineering:
+- SDLC.
+- Agile.
+- Scrum.
+- Requirements.
+- Testing.
+- Debugging.
+- Design principles.
+- Design patterns.
+- Documentation.
+- Code quality.
+
+Developer tools:
+- Git.
+- GitHub.
+- Branches.
+- Pull requests.
+- Merge conflicts.
+- Linux.
+- Terminal.
+- Bash.
+- Permissions.
+- SSH.
+- IDEs.
+
+Cloud and DevOps:
+- Cloud fundamentals.
+- IaaS/PaaS/SaaS.
+- AWS.
+- EC2.
+- S3.
+- Lambda.
+- IAM.
+- Docker.
+- Containers.
+- CI/CD.
+- Deployment.
+- Monitoring.
+- Logging.
+
+System design:
+- Client-server.
+- Monoliths.
+- Microservices.
+- Load balancing.
+- Caching.
+- Database scaling.
+- Horizontal/vertical scaling.
+- APIs.
+- Message queues.
+- Availability.
+- Reliability.
+- Scalability.
+
+Placement preparation:
+- Technical interview preparation.
+- Java interviews.
+- DSA revision.
+- OOP/DBMS/OS/CN questions.
+- Project explanations.
+- Resume project tracker.
+- GitHub portfolio.
+- Mock technical interviews.
+- Technical communication.
+
+Do NOT add an aptitude syllabus or separate aptitude section.
+
+## 9. AI DAILY PLANNER
+
+The AI must generate a personalized plan for every active learning day.
+
+Default learning distribution:
+- AI & Python: 30%.
+- Java & DSA: 40%.
+- Web Development: 20%.
+- OTHER: 10%.
+
+Allow the user to customize the distribution.
+
+The AI must consider:
+- Learning cycle start date.
+- Current day.
+- Completed topics.
+- In-progress topics.
+- Prerequisites.
+- Missed tasks.
+- Available study time.
+- Difficult topics.
+- Revision requirements.
+- User feedback.
+- Previous performance.
+
+Daily plan must include:
+- Main goal.
+- Tasks by track.
+- Topic and subtopic.
+- Task description.
+- Expected duration.
+- Priority.
+- Difficulty.
+- Practice exercises.
+- Revision tasks.
+- Resource recommendations.
+- Total study time.
+- End-of-day assessment.
+
+The user must be able to accept, edit, regenerate or reject a proposed plan.
+
+Never silently overwrite completed tasks or historical records.
+
+If tasks are missed, reschedule them realistically. Do not create an endless backlog.
+
+## 10. AI TUTOR
+
+Build an AI assistant with modes:
+- Learn.
+- Explain.
+- Practice.
+- Debug.
+- Quiz.
+- Revise.
+
+It must explain topics at the user's level, explain code line by line, debug Python and Java, generate exercises, give hints, create quizzes, simplify mathematics, generate notes and suggest projects.
+
+## 11. YOUTUBE AND PODCAST DISCOVERY
+
+This is mandatory.
+
+The AI must recommend relevant learning videos and podcast episodes according to the active daily topics.
+
+YouTube cards must include:
+- Video title.
+- Channel.
+- Topic.
+- Duration.
+- Relevance explanation.
+- Direct link.
+- Verification date.
+
+Podcast cards must include:
+- Podcast name.
+- Episode title.
+- Host/guest when verified.
+- Publication date.
+- Summary.
+- Relevance explanation.
+- Duration.
+- Platform and direct link.
+
+Discover relevant new podcast episodes daily where possible.
+
+Search categories:
+- AI.
+- Generative AI.
+- Agentic AI.
+- Machine Learning.
+- Software engineering.
+- Programming.
+- Technology.
+- Startups.
+- Career development.
+- Computer Science.
+
+Use YouTube Data API, podcast RSS feeds and supported discovery/search providers where available.
+
+Verify links, titles and dates. Avoid repeating previously recommended resources.
+
+Never fabricate a video ID, podcast episode, publication date or claim of verification.
+
+If live discovery is unavailable, show a clearly labelled search link or saved resource instead of pretending to have verified a new episode.
+
+Maintain resource history.
+
+## 12. NOTES
+
+Create a dedicated Notes section.
+
+Features:
+- Create.
+- Edit.
+- Delete.
+- Search.
+- Pin.
+- Favorite.
+- Archive.
+- Tags.
+- Categories.
+- Markdown or rich text.
+- Code blocks.
+- Checklists.
+- Links.
+- Creation and edit timestamps.
+- Related track and topic.
+
+AI note tools:
+- Summarize.
+- Simplify.
+- Create flashcards.
+- Generate quizzes.
+- Extract key concepts.
+- Create revision notes.
+
+Autosave notes and persist them in the database.
+
+## 13. TOPIC AND REVISION MANAGEMENT
+
+Each topic must contain:
+- Name.
+- Description.
+- Prerequisites.
+- Learning objectives.
+- Subtopics.
+- Resources.
+- Exercises.
+- Projects.
+- Notes.
+- Status.
+- Time spent.
+- Confidence.
+- Completion date.
+
+Statuses:
+- Not started.
+- Learning.
+- Practicing.
+- Completed.
+- Needs revision.
+
+Do not mark topics complete automatically just because a video was opened or a task was generated.
+
+Create a configurable spaced-revision scheduler. Record initial learning date, last revision, next revision, revision count and confidence.
+
+## 14. BACKEND AND DATABASE
+
+Recommended stack:
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Supabase.
+- PostgreSQL.
+- Supabase Auth.
+- Supabase Storage.
+- Server-side AI API integration.
+- Recharts.
+- Lucide icons.
+
+Create database tables for:
+- profiles.
+- learning_cycles.
+- learning_tracks.
+- syllabus_topics.
+- topic_progress.
+- daily_plans.
+- daily_tasks.
+- task_history.
+- study_sessions.
+- coding_problems.
+- projects.
+- habits.
+- habit_logs.
+- water_logs.
+- exercise_logs.
+- notes.
+- resources.
+- resource_history.
+- revisions.
+- daily_reviews.
+- ai_conversations.
+- user_settings.
+
+Use proper foreign keys, timestamps, indexes and ownership rules.
+
+The database must be the source of truth.
+
+Local storage may be used for UI preferences or caching, not as the only storage for important records.
+
+## 15. SECURITY
+
+- Keep AI API keys on the server.
+- Never expose secrets in frontend code.
+- Use authenticated backend endpoints.
+- Enable Row Level Security.
+- Ensure users can only access their own records.
+- Validate input.
+- Secure file uploads.
+- Add rate limiting for expensive AI requests.
+- Use safe error handling.
+- Never store passwords in plain text.
+- Avoid exposing private data in logs.
+
+## 16. AI ENGINEERING
+
+Implement separate server-side services for:
+- Daily plan generation.
+- Plan adjustment.
+- Topic explanation.
+- Code debugging.
+- Quiz generation.
+- Revision planning.
+- YouTube discovery.
+- Podcast discovery.
+- End-of-day review.
+- Progress analysis.
+
+Pass the user's syllabus, progress, available time, completed topics, missed tasks and preferences into plan generation.
+
+Validate structured AI output before saving it.
+
+AI must not delete or overwrite completed records.
+
+If AI services fail, display a useful error and preserve the user's existing plans and records.
+
+## 17. DAILY WORKFLOW
+
+The expected application lifecycle:
+
+1. User clicks Start This Day.
+2. Learning cycle becomes active.
+3. AI generates the daily plan.
+4. Relevant learning videos and podcast episodes are discovered.
+5. User studies and tracks tasks.
+6. Progress and study sessions are saved.
+7. Dashboard analytics update.
+8. User completes an end-of-day review.
+9. AI prepares the next day's suggested plan.
+
+Generate at most one primary daily plan per active cycle and local date unless the user explicitly regenerates it. Preserve previous plan versions.
+
+Closing the browser must not stop the journey.
+
+## 18. SETTINGS
+
+Settings must be accessible from the header and must not become another sidebar section.
+
+Include:
+- Profile.
+- Available study time.
+- Learning distribution.
+- Preferred study hours.
+- Water goal.
+- Custom habits.
+- Notifications.
+- AI provider configuration.
+- Timezone.
+- Theme preferences.
+- Data export.
+- Restart Journey.
+- Archive cycle.
+- Account/data deletion.
+
+Dark mode must be the default.
+
+## 19. DEVELOPMENT PHASES
+
+Implement in this order:
+
+Phase 1: Project setup, design system, sidebar and Dashboard UI.
+
+Phase 2: Backend, database, authentication and persistence.
+
+Phase 3: Start This Day and learning-cycle logic.
+
+Phase 4: Complete syllabus and topic tracking.
+
+Phase 5: Daily tasks and roadmap engine.
+
+Phase 6: AI daily planner and AI tutor.
+
+Phase 7: YouTube and podcast discovery.
+
+Phase 8: Water, exercise and habit trackers.
+
+Phase 9: Notes.
+
+Phase 10: Analytics and charts.
+
+Phase 11: Revision scheduler and end-of-day review.
+
+Phase 12: Notifications, settings and data export.
+
+Phase 13: Security, testing and deployment.
+
+After each phase, run the application and test the implemented functionality before proceeding.
+
+## 20. QUALITY AND ACCEPTANCE REQUIREMENTS
+
+The final application must satisfy all of these:
+
+- Exactly six sidebar sections.
+- No separate Daily Mission, Health & Habits or Analytics navigation.
+- Dark black/white/electric-blue design.
+- Start This Day works and persists.
+- Restart archives the previous cycle.
+- Daily plans are generated using actual learning progress.
+- Tasks can be started, edited and completed.
+- All four learning tracks contain the complete syllabus.
+- AI tutor works through a secure backend.
+- Podcast recommendations show verified episode dates and links.
+- YouTube recommendations use verified links or clearly labelled search links.
+- Notes can be created, edited, searched and saved.
+- Water, exercise and habits persist.
+- Analytics use actual database data.
+- Roadmap updates as topics are completed.
+- Refreshing the browser does not erase progress.
+- Mobile, tablet and desktop layouts work.
+- User records are secured.
+- No important button is decorative or nonfunctional.
+
+## 21. EXECUTION INSTRUCTIONS
+
+First inspect the existing project and its files. Do not overwrite working code blindly.
+
+Create a clear implementation plan and then begin development phase by phase.
+
+Do not stop after generating a frontend mockup.
+
+Build the database, backend and real functionality. If credentials or external API keys are required, create the necessary secure configuration and tell me exactly what I need to provide. Never insert fake API keys or expose secrets.
+
+Use preview data only when clearly labelled as preview data. Do not present mock analytics or fake podcast results as real.
+
+Maintain the exact six-section navigation and the full syllabus throughout development.
+
+At the end of each phase:
+- Explain what was implemented.
+- List files and database changes.
+- Run tests.
+- Report any missing credentials or external dependencies.
+- Continue to the next phase.
+
+The final goal is a complete, functional, secure and deployable SkillForge Personal Learning OS—not merely a beautiful design.
