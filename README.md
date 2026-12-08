@@ -49,7 +49,19 @@ npm run build
 npm start
 ```
 
-The server serves the built frontend from `dist/` when that directory exists. Configure a persistent writable disk for the SQLite database (`SQLITE_DB_PATH`) on hosting platforms; ephemeral filesystems will lose user data when the instance restarts. Set `NODE_ENV=production` and a strong `SESSION_SECRET` in the hosting environment. No hosting provider or automated deployment is configured by this repository.
+The server serves the built frontend from `dist/` when that directory exists. Configure a persistent writable disk for the SQLite database (`SQLITE_DB_PATH`) on hosting platforms; ephemeral filesystems will lose user data when the instance restarts. Set `NODE_ENV=production` and a strong `SESSION_SECRET` in the hosting environment. The Render Blueprint below configures these production requirements.
+
+## Deploy on Render
+
+This repository includes a Render Blueprint in `render.yaml`. It creates a single Node web service in Singapore, builds the frontend, serves the API and frontend from the same origin, generates a persistent session secret, and mounts a 1 GB persistent disk for SQLite. A paid web service is required for persistent disks; do not switch this to a free instance or remove the disk, or user accounts and data will not persist.
+
+1. Sign in to Render and open the [New Blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/snehithvarma140/My_Space) page.
+2. Connect `snehithvarma140/My_Space`, review the `skillforge` service and its paid plan, and apply the Blueprint.
+3. Wait until the service is **Live**, then open its `onrender.com` URL and create an account. No demo credentials are configured.
+4. Keep Render's generated `SESSION_SECRET` unchanged between deploys. The app uses same-origin, HTTP-only, secure session cookies; the Render service serves both frontend and API on the same HTTPS domain.
+5. To enable hosted backups or recovery, use Render's persistent-disk snapshots. For external AI integrations, add provider keys in Settings or as Render environment variables.
+
+After deployment, the service health check is available at `/api/health-check`. The hosting account must authorize GitHub access and accept Render's current service and disk charges before the public URL can be created.
 
 ## Checks
 

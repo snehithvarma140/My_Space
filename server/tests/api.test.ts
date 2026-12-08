@@ -10,8 +10,10 @@ process.env.SESSION_SECRET = 'test-session-secret-for-skillforge-suite-32chars';
 let server: http.Server;
 let baseUrl: string;
 let cookieHeader = '';
+const initialNodeEnv = process.env.NODE_ENV;
 
 test.before(async () => {
+  process.env.NODE_ENV = 'production';
   const app = createApp();
   await new Promise<void>((resolve) => {
     server = app.listen(0, '127.0.0.1', () => {
@@ -26,6 +28,8 @@ test.after(async () => {
   server.closeAllConnections?.();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   closeDb();
+  if (initialNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = initialNodeEnv;
 });
 
 test('requires a strong session secret in production', () => {
@@ -55,10 +59,11 @@ async function api(path: string, init: RequestInit = {}) {
   });
   const setCookie = res.headers.get('set-cookie');
   if (setCookie) {
-    cookieHeader = setCookie.split(';')[0];
+    if (path === '/api/auth/logout') cookieHeader = '';
+    else cookieHeader = setCookie.split(';')[0];
   }
   const body = await res.json().catch(() => ({}));
-  return { status: res.status, body };
+  return { status: res.status, body, headers: res.headers };
 }
 
 test('rejects unauthenticated requests to protected endpoints', async () => {
@@ -78,6 +83,10 @@ test('registers user, bootstraps habits & projects, and logs in', async () => {
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.body.user.email, 'learner@skillforge.dev');
+  assert.match(reg.headers.get('set-cookie') || '', /HttpOnly/i);
+  assert.match(reg.headers.get('set-cookie') || '', /SameSite=Lax/i);
+  assert.match(reg.headers.get('set-cookie') || '', /Secure/i);
+  assert.equal((await api('/api/settings')).status, 200);
 
   // Verify duplicate registration is rejected
   const dup = await api('/api/auth/register', {
@@ -89,6 +98,22 @@ test('registers user, bootstraps habits & projects, and logs in', async () => {
     }),
   });
   assert.equal(dup.status, 409);
+
+  const logout = await api('/api/auth/logout', { method: 'POST' });
+  assert.equal(logout.status, 200);
+  assert.equal((await api('/api/settings')).status, 401);
+
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: 'LEARNER@SKILLFORGE.DEV',
+      password: 'StrongPassword123!',
+    }),
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.body.user.email, 'learner@skillforge.dev');
+  assert.match(login.headers.get('set-cookie') || '', /HttpOnly/i);
+  assert.equal((await api('/api/settings')).status, 200);
 });
 
 test('seeds complete 4-track syllabus without aptitude section', async () => {
