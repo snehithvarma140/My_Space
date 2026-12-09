@@ -2,7 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { diffLocalDays, getLocalDateString } from '../utils/dates.ts';
 import { generateDailyPlanData, saveDailyPlan } from '../services/ai/planner.ts';
 import {
@@ -12,11 +12,11 @@ import {
 } from '../services/discovery.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
-function getUserSettings(userId: string) {
+async function getUserSettings(userId: string) {
   const db = getDb();
-  return db
+  return await db
     .prepare('SELECT * FROM user_settings WHERE user_id = ?')
     .get(userId) as {
       user_id: string;
@@ -27,14 +27,14 @@ function getUserSettings(userId: string) {
     };
 }
 
-function ensureDailyHabitAndWater(userId: string, cycleId: string, localDate: string, waterGoal: number) {
+async function ensureDailyHabitAndWater(userId: string, cycleId: string, localDate: string, waterGoal: number) {
   const db = getDb();
-  db.prepare(`
+  await db.prepare(`
     INSERT OR IGNORE INTO water_logs (id, user_id, cycle_id, log_date, glasses, goal_glasses)
     VALUES (?, ?, ?, ?, 0, ?)
   `).run(crypto.randomUUID(), userId, cycleId, localDate, waterGoal);
 
-  const habits = db
+  const habits = await db
     .prepare('SELECT id FROM habits WHERE user_id = ? AND is_active = 1')
     .all(userId) as Array<{ id: string }>;
 
@@ -43,13 +43,13 @@ function ensureDailyHabitAndWater(userId: string, cycleId: string, localDate: st
     VALUES (?, ?, ?, ?, ?, 0)
   `);
   for (const h of habits) {
-    insertHabitLog.run(crypto.randomUUID(), userId, cycleId, h.id, localDate);
+    await insertHabitLog.run(crypto.randomUUID(), userId, cycleId, h.id, localDate);
   }
 }
 
-function markPastIncompleteTasksMissed(userId: string, cycleId: string, localDate: string) {
+async function markPastIncompleteTasksMissed(userId: string, cycleId: string, localDate: string) {
   const db = getDb();
-  const staleTasks = db
+  const staleTasks = await db
     .prepare(`
       SELECT id, status FROM daily_tasks
       WHERE user_id = ? AND cycle_id = ? AND task_date < ? AND status IN ('not_started', 'in_progress')
@@ -58,19 +58,17 @@ function markPastIncompleteTasksMissed(userId: string, cycleId: string, localDat
 
   if (staleTasks.length === 0) return;
 
-  const updateStmt = db.prepare(`
-    UPDATE daily_tasks SET status = 'missed', updated_at = datetime('now') WHERE id = ?
-  `);
-  const histStmt = db.prepare(`
-    INSERT INTO task_history (id, user_id, cycle_id, task_id, previous_status, new_status, event_type, details)
-    VALUES (?, ?, ?, ?, ?, 'missed', 'auto_missed_day_rollover', ?)
-  `);
-
-  db.exec('BEGIN');
-  try {
+  await db.transaction(async (transaction) => {
+    const updateStmt = transaction.prepare(`
+      UPDATE daily_tasks SET status = 'missed', updated_at = datetime('now') WHERE id = ?
+    `);
+    const histStmt = transaction.prepare(`
+      INSERT INTO task_history (id, user_id, cycle_id, task_id, previous_status, new_status, event_type, details)
+      VALUES (?, ?, ?, ?, ?, 'missed', 'auto_missed_day_rollover', ?)
+    `);
     for (const t of staleTasks) {
-      updateStmt.run(t.id);
-      histStmt.run(
+      await updateStmt.run(t.id);
+      await histStmt.run(
         crypto.randomUUID(),
         userId,
         cycleId,
@@ -79,21 +77,17 @@ function markPastIncompleteTasksMissed(userId: string, cycleId: string, localDat
         JSON.stringify({ rolledOverOn: localDate }),
       );
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 }
 
-router.get('/current', (req: AuthenticatedRequest, res) => {
+router.get('/current', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const settings = getUserSettings(userId);
+  const settings = await getUserSettings(userId);
   const tz = settings?.timezone || 'Asia/Kolkata';
   const localDate = getLocalDateString(tz);
 
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1")
     .get(userId) as
     | {
@@ -107,7 +101,7 @@ router.get('/current', (req: AuthenticatedRequest, res) => {
       }
     | undefined;
 
-  const archivedCycles = db
+  const archivedCycles = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'archived' ORDER BY cycle_number DESC")
     .all(userId);
 
@@ -126,12 +120,12 @@ router.get('/current', (req: AuthenticatedRequest, res) => {
   }
 
   // Mark missed tasks from prior days without touching completed history
-  markPastIncompleteTasksMissed(userId, activeCycle.id, localDate);
-  ensureDailyHabitAndWater(userId, activeCycle.id, localDate, settings?.water_goal_glasses || 8);
+  await markPastIncompleteTasksMissed(userId, activeCycle.id, localDate);
+  await ensureDailyHabitAndWater(userId, activeCycle.id, localDate, settings?.water_goal_glasses || 8);
 
   const dayNumber = diffLocalDays(activeCycle.start_date, localDate) + 1;
 
-  const todayPlan = db
+  const todayPlan = await db
     .prepare(`
       SELECT * FROM daily_plans
       WHERE user_id = ? AND cycle_id = ? AND plan_date = ? AND is_primary = 1
@@ -139,7 +133,7 @@ router.get('/current', (req: AuthenticatedRequest, res) => {
     `)
     .get(userId, activeCycle.id, localDate);
 
-  const proposedPlans = db
+  const proposedPlans = await db
     .prepare(`
       SELECT * FROM daily_plans
       WHERE user_id = ? AND cycle_id = ? AND plan_date = ? AND status = 'proposed'
@@ -147,7 +141,7 @@ router.get('/current', (req: AuthenticatedRequest, res) => {
     `)
     .all(userId, activeCycle.id, localDate);
 
-  const todayTasks = db
+  const todayTasks = await db
     .prepare(`
       SELECT dt.*, st.name AS topic_name, st.module_name
       FROM daily_tasks dt
@@ -169,14 +163,14 @@ router.get('/current', (req: AuthenticatedRequest, res) => {
   });
 });
 
-router.post('/start', async (req: AuthenticatedRequest, res) => {
+router.post('/start', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const settings = getUserSettings(userId);
+  const settings = await getUserSettings(userId);
   const tz = settings?.timezone || 'Asia/Kolkata';
   const localDate = getLocalDateString(tz);
 
-  const existingActive = db
+  const existingActive = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId);
 
@@ -187,7 +181,7 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const maxRow = db
+  const maxRow = await db
     .prepare('SELECT COALESCE(MAX(cycle_number), 0) AS max_num FROM learning_cycles WHERE user_id = ?')
     .get(userId) as { max_num: number };
   const nextCycleNum = (maxRow?.max_num || 0) + 1;
@@ -195,12 +189,12 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
   const cycleId = crypto.randomUUID();
   const startedAt = new Date().toISOString();
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO learning_cycles (id, user_id, cycle_number, title, status, start_date, started_at, timezone)
     VALUES (?, ?, ?, ?, 'active', ?, ?, ?)
   `).run(cycleId, userId, nextCycleNum, `Learning Cycle #${nextCycleNum}`, localDate, startedAt, tz);
 
-  ensureDailyHabitAndWater(userId, cycleId, localDate, settings?.water_goal_glasses || 8);
+  await ensureDailyHabitAndWater(userId, cycleId, localDate, settings?.water_goal_glasses || 8);
 
   const generated = await generateDailyPlanData(db, {
     userId,
@@ -210,7 +204,7 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     dayNumber: 1,
   });
 
-  const savedPlan = saveDailyPlan(db, {
+  const savedPlan = await saveDailyPlan(db, {
     userId,
     cycleId,
     planDate: localDate,
@@ -234,14 +228,14 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
       activeTopicNames: topicInputs.map((t) => t.name),
     }),
   ]);
-  recordResourcesAndHistory(db, {
+  await recordResourcesAndHistory(db, {
     userId,
     cycleId,
     localDate,
     items: [...yt.items, ...pods.items],
   });
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO notifications (id, user_id, title, message, kind)
     VALUES (?, ?, ?, ?, 'success')
   `).run(
@@ -251,8 +245,8 @@ router.post('/start', async (req: AuthenticatedRequest, res) => {
     `Your Day 1 mission (${generated.plan.tasks.length} tasks) and initial learning resources are ready.`,
   );
 
-  const cycle = db.prepare('SELECT * FROM learning_cycles WHERE id = ?').get(cycleId);
-  const tasks = db
+  const cycle = await db.prepare('SELECT * FROM learning_cycles WHERE id = ?').get(cycleId);
+  const tasks = await db
     .prepare('SELECT * FROM daily_tasks WHERE user_id = ? AND cycle_id = ? AND task_date = ?')
     .all(userId, cycleId, localDate);
 
@@ -271,7 +265,7 @@ const restartSchema = z.object({
   reason: z.string().max(300).optional(),
 });
 
-router.post('/restart', async (req: AuthenticatedRequest, res) => {
+router.post('/restart', async (req: WorkspaceRequest, res) => {
   const parsed = restartSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Explicit confirmation is required to restart your learning journey.' });
@@ -280,35 +274,35 @@ router.post('/restart', async (req: AuthenticatedRequest, res) => {
 
   const db = getDb();
   const userId = req.user!.id;
-  const settings = getUserSettings(userId);
+  const settings = await getUserSettings(userId);
   const tz = settings?.timezone || 'Asia/Kolkata';
   const localDate = getLocalDateString(tz);
 
-  const active = db
+  const active = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string; cycle_number: number } | undefined;
 
   if (active) {
-    db.prepare(`
+    await db.prepare(`
       UPDATE learning_cycles
       SET status = 'archived', archived_at = ?, archive_reason = ?
       WHERE id = ? AND user_id = ?
     `).run(new Date().toISOString(), parsed.data.reason || 'Restarted by user from Settings', active.id, userId);
   }
 
-  const maxRow = db
+  const maxRow = await db
     .prepare('SELECT COALESCE(MAX(cycle_number), 0) AS max_num FROM learning_cycles WHERE user_id = ?')
     .get(userId) as { max_num: number };
   const nextNum = (maxRow?.max_num || 0) + 1;
   const newCycleId = crypto.randomUUID();
   const startedAt = new Date().toISOString();
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO learning_cycles (id, user_id, cycle_number, title, status, start_date, started_at, timezone)
     VALUES (?, ?, ?, ?, 'active', ?, ?, ?)
   `).run(newCycleId, userId, nextNum, `Learning Cycle #${nextNum}`, localDate, startedAt, tz);
 
-  ensureDailyHabitAndWater(userId, newCycleId, localDate, settings?.water_goal_glasses || 8);
+  await ensureDailyHabitAndWater(userId, newCycleId, localDate, settings?.water_goal_glasses || 8);
 
   const generated = await generateDailyPlanData(db, {
     userId,
@@ -318,7 +312,7 @@ router.post('/restart', async (req: AuthenticatedRequest, res) => {
     dayNumber: 1,
   });
 
-  saveDailyPlan(db, {
+  await saveDailyPlan(db, {
     userId,
     cycleId: newCycleId,
     planDate: localDate,
@@ -328,7 +322,7 @@ router.post('/restart', async (req: AuthenticatedRequest, res) => {
     status: 'accepted',
   });
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO notifications (id, user_id, title, message, kind)
     VALUES (?, ?, ?, ?, 'info')
   `).run(
@@ -341,10 +335,10 @@ router.post('/restart', async (req: AuthenticatedRequest, res) => {
   res.status(201).json({ ok: true, newCycleId, cycleNumber: nextNum });
 });
 
-router.post('/archive', (req: AuthenticatedRequest, res) => {
+router.post('/archive', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const result = db
+  const result = await db
     .prepare(`
       UPDATE learning_cycles
       SET status = 'archived', archived_at = ?, archive_reason = 'Archived by user'

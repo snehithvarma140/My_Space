@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, RotateCcw, Archive, Trash2, Shield, KeyRound } from 'lucide-react';
+import { X, Download, RotateCcw, Archive, Shield, KeyRound } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useToast } from './ToastProvider';
 import type { LearningCycle, UserProfile, UserSettings } from '../types/skillforge';
@@ -12,7 +12,6 @@ interface SettingsDialogProps {
   activeCycle: LearningCycle | null;
   archivedCycles: LearningCycle[];
   onRefreshAll: () => Promise<void>;
-  onLoggedOut: () => void;
 }
 
 export function SettingsDialog({
@@ -23,7 +22,6 @@ export function SettingsDialog({
   activeCycle,
   archivedCycles,
   onRefreshAll,
-  onLoggedOut,
 }: SettingsDialogProps) {
   const { pushToast } = useToast();
   const [fullName, setFullName] = useState(user.full_name);
@@ -44,7 +42,6 @@ export function SettingsDialog({
 
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
   const [restartReason, setRestartReason] = useState('');
-  const [deleteEmailInput, setDeleteEmailInput] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -136,19 +133,6 @@ export function SettingsDialog({
       await onRefreshAll();
       dialogRef.current?.close();
       pushToast('Previous cycle archived. New Learning Cycle started at Day 1!', 'success');
-    } catch (err) {
-      pushToast((err as Error).message, 'error');
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    try {
-      await apiRequest('/api/settings/account', {
-        method: 'DELETE',
-        body: JSON.stringify({ confirmEmail: deleteEmailInput }),
-      });
-      dialogRef.current?.close();
-      onLoggedOut();
     } catch (err) {
       pushToast((err as Error).message, 'error');
     }
@@ -497,30 +481,6 @@ export function SettingsDialog({
             )}
           </div>
 
-          {/* Account Deletion */}
-          <div className="pt-4 border-t border-[var(--border-subtle)] space-y-2">
-            <div className="text-xs font-bold text-[#FF647C] flex items-center gap-1.5">
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Danger Zone — Delete Account &amp; All Data</span>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="email"
-                value={deleteEmailInput}
-                onChange={(e) => setDeleteEmailInput(e.target.value)}
-                placeholder={`Type ${user.email} to confirm deletion`}
-                aria-label="Confirm email for account deletion"
-                className="sf-input flex-1 text-xs"
-              />
-              <button
-                type="button"
-                onClick={handleDeleteAccount}
-                className="px-3 py-2 rounded-lg bg-[#FF647C]/20 border border-[#FF647C]/40 text-[#FF647C] text-xs font-semibold"
-              >
-                Delete Account
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </dialog>

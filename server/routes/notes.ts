@@ -2,19 +2,19 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { createRateLimiter } from '../middleware/rateLimit.ts';
 import { runNoteAiTool } from '../services/ai/tutor.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
 const aiLimit = createRateLimiter({ windowMs: 60_000, maxRequests: 15, label: 'AI Note Tools' });
 
-router.get('/', (req: AuthenticatedRequest, res) => {
+router.get('/', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const rows = db
+  const rows = await db
     .prepare(`
       SELECT n.*, st.name AS topic_name
       FROM notes n
@@ -46,7 +46,7 @@ const noteSchema = z.object({
   isArchived: z.boolean().optional(),
 });
 
-router.post('/', (req: AuthenticatedRequest, res) => {
+router.post('/', async (req: WorkspaceRequest, res) => {
   const parsed = noteSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid note payload', details: parsed.error.flatten() });
@@ -54,7 +54,7 @@ router.post('/', (req: AuthenticatedRequest, res) => {
   }
   const db = getDb();
   const id = crypto.randomUUID();
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO notes (
       id, user_id, title, content, category, tags, track_id, topic_id,
       is_pinned, is_favorite, is_archived
@@ -72,7 +72,7 @@ router.post('/', (req: AuthenticatedRequest, res) => {
     parsed.data.isFavorite ? 1 : 0,
     parsed.data.isArchived ? 1 : 0,
   );
-  const created = db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as Record<string, unknown>;
+  const created = await db.prepare('SELECT * FROM notes WHERE id = ?').get(id) as Record<string, unknown>;
   res.status(201).json({
     note: {
       ...created,
@@ -84,7 +84,7 @@ router.post('/', (req: AuthenticatedRequest, res) => {
   });
 });
 
-router.patch('/:id', (req: AuthenticatedRequest, res) => {
+router.patch('/:id', async (req: WorkspaceRequest, res) => {
   const parsed = noteSchema.partial().safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid note update' });
@@ -93,7 +93,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
   const noteId = String(req.params.id);
-  const existing = db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?').get(noteId, userId) as
+  const existing = await db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?').get(noteId, userId) as
     | {
         title: string;
         content: string;
@@ -111,7 +111,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE notes SET
       title = ?, content = ?, category = ?, tags = ?, track_id = ?, topic_id = ?,
       is_pinned = ?, is_favorite = ?, is_archived = ?, updated_at = datetime('now')
@@ -130,7 +130,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
     userId,
   );
 
-  const updated = db.prepare('SELECT * FROM notes WHERE id = ?').get(noteId) as Record<string, unknown>;
+  const updated = await db.prepare('SELECT * FROM notes WHERE id = ?').get(noteId) as Record<string, unknown>;
   res.json({
     note: {
       ...updated,
@@ -142,13 +142,13 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
   });
 });
 
-router.delete('/:id', (req: AuthenticatedRequest, res) => {
+router.delete('/:id', async (req: WorkspaceRequest, res) => {
   const db = getDb();
-  db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?').run(String(req.params.id), req.user!.id);
+  await db.prepare('DELETE FROM notes WHERE id = ? AND user_id = ?').run(String(req.params.id), req.user!.id);
   res.json({ ok: true });
 });
 
-router.post('/:id/ai', aiLimit, async (req: AuthenticatedRequest, res) => {
+router.post('/:id/ai', aiLimit, async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     action: z.enum(['summarize', 'simplify', 'flashcards', 'quiz', 'key_concepts', 'revision_notes']),
   });
@@ -159,7 +159,7 @@ router.post('/:id/ai', aiLimit, async (req: AuthenticatedRequest, res) => {
   }
 
   const db = getDb();
-  const note = db
+  const note = await db
     .prepare('SELECT title, content FROM notes WHERE id = ? AND user_id = ?')
     .get(String(req.params.id), req.user!.id) as { title: string; content: string } | undefined;
 

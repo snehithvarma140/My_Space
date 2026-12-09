@@ -1,394 +1,378 @@
--- SkillForge — Complete Supabase / PostgreSQL Schema
--- Includes all 22 required tables, foreign keys, indexes, and Row Level Security (RLS) policies.
+-- SkillForge Postgres schema. Keep aligned with server/db/schema.ts.
 
-create extension if not exists "pgcrypto";
+    -- 1. Single shared workspace profile.
+    CREATE TABLE IF NOT EXISTS profiles (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      full_name TEXT NOT NULL DEFAULT 'Learner',
+      target_role TEXT NOT NULL DEFAULT 'AI & Full-Stack Software Engineer',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 1. profiles (linked to auth.users)
-create table if not exists public.profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
-  email text unique not null,
-  full_name text not null default 'Learner',
-  avatar_url text,
-  target_role text not null default 'AI & Full-Stack Software Engineer',
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
+    -- 2. learning_cycles
+    CREATE TABLE IF NOT EXISTS learning_cycles (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_number INTEGER NOT NULL DEFAULT 1,
+      title TEXT NOT NULL DEFAULT 'SkillForge Cycle',
+      status TEXT NOT NULL CHECK (status IN ('active', 'archived')) DEFAULT 'active',
+      start_date TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      archived_at TEXT,
+      archive_reason TEXT,
+      timezone TEXT NOT NULL DEFAULT 'UTC',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_learning_cycles_user ON learning_cycles(user_id, status);
 
--- 2. learning_cycles
-create table if not exists public.learning_cycles (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_number integer not null default 1,
-  title text not null default 'Learning Cycle',
-  status text not null check (status in ('active', 'archived')) default 'active',
-  start_date date not null,
-  started_at timestamptz not null default now(),
-  archived_at timestamptz,
-  archive_reason text,
-  timezone text not null default 'UTC',
-  created_at timestamptz not null default now()
-);
-create index if not exists idx_learning_cycles_user on public.learning_cycles(user_id, status);
+    -- 3. learning_tracks
+    CREATE TABLE IF NOT EXISTS learning_tracks (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slug TEXT UNIQUE NOT NULL,
+      description TEXT NOT NULL,
+      default_allocation_pct INTEGER NOT NULL,
+      sort_order INTEGER NOT NULL
+    );
 
--- 3. learning_tracks
-create table if not exists public.learning_tracks (
-  id text primary key, -- 'ai', 'java', 'web', 'other'
-  name text not null,
-  slug text unique not null,
-  description text not null,
-  default_allocation_pct integer not null,
-  sort_order integer not null
-);
+    -- 4. syllabus_topics
+    CREATE TABLE IF NOT EXISTS syllabus_topics (
+      id TEXT PRIMARY KEY,
+      track_id TEXT NOT NULL REFERENCES learning_tracks(id) ON DELETE CASCADE,
+      module_name TEXT NOT NULL,
+      module_order INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      prerequisites TEXT NOT NULL DEFAULT '[]',
+      learning_objectives TEXT NOT NULL DEFAULT '[]',
+      subtopics TEXT NOT NULL DEFAULT '[]',
+      resources TEXT NOT NULL DEFAULT '[]',
+      exercises TEXT NOT NULL DEFAULT '[]',
+      projects TEXT NOT NULL DEFAULT '[]',
+      estimated_minutes INTEGER NOT NULL DEFAULT 45,
+      difficulty TEXT NOT NULL CHECK (difficulty IN ('beginner', 'intermediate', 'advanced')) DEFAULT 'beginner',
+      sort_order INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_syllabus_topics_track ON syllabus_topics(track_id, module_order, sort_order);
 
--- 4. syllabus_topics
-create table if not exists public.syllabus_topics (
-  id text primary key,
-  track_id text not null references public.learning_tracks(id) on delete cascade,
-  module_name text not null,
-  module_order integer not null,
-  name text not null,
-  description text not null,
-  prerequisites text[] not null default '{}',
-  learning_objectives text[] not null default '{}',
-  subtopics text[] not null default '{}',
-  resources jsonb not null default '[]'::jsonb,
-  exercises jsonb not null default '[]'::jsonb,
-  projects jsonb not null default '[]'::jsonb,
-  estimated_minutes integer not null default 45,
-  difficulty text not null check (difficulty in ('beginner', 'intermediate', 'advanced')) default 'beginner',
-  sort_order integer not null
-);
-create index if not exists idx_syllabus_topics_track on public.syllabus_topics(track_id, module_order, sort_order);
+    -- 5. topic_progress
+    CREATE TABLE IF NOT EXISTS topic_progress (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      topic_id TEXT NOT NULL REFERENCES syllabus_topics(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('not_started', 'learning', 'practicing', 'completed', 'needs_revision')) DEFAULT 'not_started',
+      time_spent_minutes INTEGER NOT NULL DEFAULT 0,
+      confidence INTEGER NOT NULL CHECK (confidence BETWEEN 1 AND 5) DEFAULT 1,
+      notes TEXT NOT NULL DEFAULT '',
+      completed_at TEXT,
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text),
+      UNIQUE(user_id, cycle_id, topic_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_topic_progress_cycle ON topic_progress(user_id, cycle_id);
 
--- 5. topic_progress
-create table if not exists public.topic_progress (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  topic_id text not null references public.syllabus_topics(id) on delete cascade,
-  status text not null check (status in ('not_started', 'learning', 'practicing', 'completed', 'needs_revision')) default 'not_started',
-  time_spent_minutes integer not null default 0,
-  confidence integer not null check (confidence between 1 and 5) default 1,
-  notes text not null default '',
-  completed_at timestamptz,
-  updated_at timestamptz not null default now(),
-  unique(user_id, cycle_id, topic_id)
-);
-create index if not exists idx_topic_progress_cycle on public.topic_progress(user_id, cycle_id);
+    -- 6. daily_plans
+    CREATE TABLE IF NOT EXISTS daily_plans (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      plan_date TEXT NOT NULL,
+      day_number INTEGER NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      is_primary INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL CHECK (status IN ('proposed', 'accepted', 'rejected', 'superseded')) DEFAULT 'accepted',
+      main_goal TEXT NOT NULL,
+      total_study_minutes INTEGER NOT NULL DEFAULT 0,
+      distribution TEXT NOT NULL DEFAULT '{"ai":30,"java":40,"web":20,"other":10}',
+      ai_rationale TEXT,
+      end_of_day_assessment TEXT,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_plans_lookup ON daily_plans(user_id, cycle_id, plan_date, is_primary);
 
--- 6. daily_plans
-create table if not exists public.daily_plans (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  plan_date date not null,
-  day_number integer not null,
-  version integer not null default 1,
-  is_primary boolean not null default true,
-  status text not null check (status in ('proposed', 'accepted', 'rejected', 'superseded')) default 'accepted',
-  main_goal text not null,
-  total_study_minutes integer not null default 0,
-  distribution jsonb not null default '{"ai":30,"java":40,"web":20,"other":10}'::jsonb,
-  ai_rationale text,
-  end_of_day_assessment text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-create index if not exists idx_daily_plans_lookup on public.daily_plans(user_id, cycle_id, plan_date, is_primary);
+    -- 7. daily_tasks
+    CREATE TABLE IF NOT EXISTS daily_tasks (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      daily_plan_id TEXT NOT NULL REFERENCES daily_plans(id) ON DELETE CASCADE,
+      track_id TEXT NOT NULL REFERENCES learning_tracks(id),
+      topic_id TEXT REFERENCES syllabus_topics(id),
+      task_date TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      subtopic TEXT,
+      task_type TEXT NOT NULL CHECK (task_type IN ('learn', 'practice', 'revision', 'project')) DEFAULT 'learn',
+      expected_minutes INTEGER NOT NULL DEFAULT 45,
+      actual_minutes INTEGER NOT NULL DEFAULT 0,
+      priority TEXT NOT NULL CHECK (priority IN ('low', 'medium', 'high', 'critical')) DEFAULT 'medium',
+      difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard')) DEFAULT 'medium',
+      resource_title TEXT,
+      resource_url TEXT,
+      status TEXT NOT NULL CHECK (status IN ('not_started', 'in_progress', 'completed', 'missed')) DEFAULT 'not_started',
+      notes TEXT NOT NULL DEFAULT '',
+      started_at TEXT,
+      completed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_tasks_date ON daily_tasks(user_id, cycle_id, task_date);
 
--- 7. daily_tasks
-create table if not exists public.daily_tasks (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  daily_plan_id uuid not null references public.daily_plans(id) on delete cascade,
-  track_id text not null references public.learning_tracks(id),
-  topic_id text references public.syllabus_topics(id),
-  task_date date not null,
-  title text not null,
-  description text not null,
-  subtopic text,
-  task_type text not null check (task_type in ('learn', 'practice', 'revision', 'project')) default 'learn',
-  expected_minutes integer not null default 45,
-  actual_minutes integer not null default 0,
-  priority text not null check (priority in ('low', 'medium', 'high', 'critical')) default 'medium',
-  difficulty text not null check (difficulty in ('easy', 'medium', 'hard')) default 'medium',
-  resource_title text,
-  resource_url text,
-  status text not null check (status in ('not_started', 'in_progress', 'completed', 'missed')) default 'not_started',
-  notes text not null default '',
-  started_at timestamptz,
-  completed_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-create index if not exists idx_daily_tasks_date on public.daily_tasks(user_id, cycle_id, task_date);
+    -- 8. task_history
+    CREATE TABLE IF NOT EXISTS task_history (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      task_id TEXT REFERENCES daily_tasks(id) ON DELETE SET NULL,
+      previous_status TEXT,
+      new_status TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 8. task_history
-create table if not exists public.task_history (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  task_id uuid references public.daily_tasks(id) on delete set null,
-  previous_status text,
-  new_status text not null,
-  event_type text not null,
-  details jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
-);
+    -- 9. study_sessions
+    CREATE TABLE IF NOT EXISTS study_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      track_id TEXT REFERENCES learning_tracks(id),
+      topic_id TEXT REFERENCES syllabus_topics(id),
+      task_id TEXT REFERENCES daily_tasks(id) ON DELETE SET NULL,
+      session_date TEXT NOT NULL,
+      duration_minutes INTEGER NOT NULL,
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_study_sessions_date ON study_sessions(user_id, cycle_id, session_date);
 
--- 9. study_sessions
-create table if not exists public.study_sessions (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  track_id text references public.learning_tracks(id),
-  topic_id text references public.syllabus_topics(id),
-  task_id uuid references public.daily_tasks(id) on delete set null,
-  session_date date not null,
-  duration_minutes integer not null,
-  notes text default '',
-  created_at timestamptz not null default now()
-);
-create index if not exists idx_study_sessions_date on public.study_sessions(user_id, cycle_id, session_date);
+    -- 10. coding_problems
+    CREATE TABLE IF NOT EXISTS coding_problems (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT REFERENCES learning_cycles(id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      url TEXT DEFAULT '',
+      platform TEXT NOT NULL DEFAULT 'LeetCode',
+      topic TEXT NOT NULL,
+      difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard')) DEFAULT 'medium',
+      attempt_count INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL CHECK (status IN ('todo', 'attempted', 'solved', 'revisit')) DEFAULT 'todo',
+      time_taken_minutes INTEGER NOT NULL DEFAULT 0,
+      notes TEXT DEFAULT '',
+      revision_date TEXT,
+      solved_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_coding_problems_user ON coding_problems(user_id, status);
 
--- 10. coding_problems
-create table if not exists public.coding_problems (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid references public.learning_cycles(id) on delete set null,
-  title text not null,
-  url text default '',
-  platform text not null default 'LeetCode',
-  topic text not null,
-  difficulty text not null check (difficulty in ('easy', 'medium', 'hard')) default 'medium',
-  attempt_count integer not null default 1,
-  status text not null check (status in ('todo', 'attempted', 'solved', 'revisit')) default 'todo',
-  time_taken_minutes integer not null default 0,
-  notes text default '',
-  revision_date date,
-  solved_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
+    -- 11. projects
+    CREATE TABLE IF NOT EXISTS projects (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT REFERENCES learning_cycles(id) ON DELETE SET NULL,
+      track_id TEXT NOT NULL REFERENCES learning_tracks(id),
+      title TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      status TEXT NOT NULL CHECK (status IN ('planned', 'in_progress', 'completed')) DEFAULT 'planned',
+      repo_url TEXT DEFAULT '',
+      live_url TEXT DEFAULT '',
+      tech_stack TEXT NOT NULL DEFAULT '[]',
+      progress_pct INTEGER NOT NULL DEFAULT 0,
+      completed_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 11. projects
-create table if not exists public.projects (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid references public.learning_cycles(id) on delete set null,
-  track_id text not null references public.learning_tracks(id),
-  title text not null,
-  description text default '',
-  status text not null check (status in ('planned', 'in_progress', 'completed')) default 'planned',
-  repo_url text default '',
-  live_url text default '',
-  tech_stack text[] not null default '{}',
-  progress_pct integer not null default 0,
-  completed_at timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
+    -- 12. habits
+    CREATE TABLE IF NOT EXISTS habits (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'routine',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 12. habits
-create table if not exists public.habits (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  name text not null,
-  category text not null default 'routine',
-  is_default boolean not null default false,
-  is_active boolean not null default true,
-  sort_order integer not null default 0,
-  created_at timestamptz not null default now()
-);
+    -- 13. habit_logs
+    CREATE TABLE IF NOT EXISTS habit_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT REFERENCES learning_cycles(id) ON DELETE SET NULL,
+      habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+      log_date TEXT NOT NULL,
+      completed INTEGER NOT NULL DEFAULT 0,
+      notes TEXT DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text),
+      UNIQUE(user_id, habit_id, log_date)
+    );
 
--- 13. habit_logs
-create table if not exists public.habit_logs (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid references public.learning_cycles(id) on delete set null,
-  habit_id uuid not null references public.habits(id) on delete cascade,
-  log_date date not null,
-  completed boolean not null default false,
-  notes text default '',
-  updated_at timestamptz not null default now(),
-  unique(user_id, habit_id, log_date)
-);
+    -- 14. water_logs
+    CREATE TABLE IF NOT EXISTS water_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT REFERENCES learning_cycles(id) ON DELETE SET NULL,
+      log_date TEXT NOT NULL,
+      glasses INTEGER NOT NULL DEFAULT 0,
+      goal_glasses INTEGER NOT NULL DEFAULT 8,
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text),
+      UNIQUE(user_id, log_date)
+    );
 
--- 14. water_logs
-create table if not exists public.water_logs (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid references public.learning_cycles(id) on delete set null,
-  log_date date not null,
-  glasses integer not null default 0,
-  goal_glasses integer not null default 8,
-  updated_at timestamptz not null default now(),
-  unique(user_id, log_date)
-);
+    -- 15. exercise_logs
+    CREATE TABLE IF NOT EXISTS exercise_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT REFERENCES learning_cycles(id) ON DELETE SET NULL,
+      name TEXT NOT NULL,
+      exercise_type TEXT NOT NULL DEFAULT 'Cardio',
+      duration_minutes INTEGER NOT NULL,
+      log_date TEXT NOT NULL,
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 15. exercise_logs
-create table if not exists public.exercise_logs (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid references public.learning_cycles(id) on delete set null,
-  name text not null,
-  exercise_type text not null default 'Cardio',
-  duration_minutes integer not null,
-  log_date date not null,
-  notes text default '',
-  created_at timestamptz not null default now()
-);
+    -- 16. notes
+    CREATE TABLE IF NOT EXISTS notes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL DEFAULT 'General',
+      tags TEXT NOT NULL DEFAULT '[]',
+      track_id TEXT REFERENCES learning_tracks(id),
+      topic_id TEXT REFERENCES syllabus_topics(id),
+      is_pinned INTEGER NOT NULL DEFAULT 0,
+      is_favorite INTEGER NOT NULL DEFAULT 0,
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_notes_user ON notes(user_id, is_archived, is_pinned);
 
--- 16. notes
-create table if not exists public.notes (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  title text not null,
-  content text not null default '',
-  category text not null default 'General',
-  tags text[] not null default '{}',
-  track_id text references public.learning_tracks(id),
-  topic_id text references public.syllabus_topics(id),
-  is_pinned boolean not null default false,
-  is_favorite boolean not null default false,
-  is_archived boolean not null default false,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
+    -- 17. resources
+    CREATE TABLE IF NOT EXISTS resources (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES profiles(id) ON DELETE CASCADE,
+      track_id TEXT REFERENCES learning_tracks(id),
+      topic_id TEXT REFERENCES syllabus_topics(id),
+      kind TEXT NOT NULL CHECK (kind IN ('youtube', 'podcast', 'article', 'docs', 'search')),
+      title TEXT NOT NULL,
+      source_name TEXT NOT NULL,
+      host_or_guest TEXT,
+      url TEXT NOT NULL,
+      duration TEXT,
+      published_at TEXT,
+      summary TEXT,
+      relevance_explanation TEXT,
+      verification_status TEXT NOT NULL CHECK (verification_status IN ('verified_live', 'search_link', 'curated_saved')) DEFAULT 'search_link',
+      verified_at TEXT,
+      category TEXT,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 17. resources
-create table if not exists public.resources (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.profiles(id) on delete cascade,
-  track_id text references public.learning_tracks(id),
-  topic_id text references public.syllabus_topics(id),
-  kind text not null check (kind in ('youtube', 'podcast', 'article', 'docs', 'search')),
-  title text not null,
-  source_name text not null,
-  host_or_guest text,
-  url text not null,
-  duration text,
-  published_at text,
-  summary text,
-  relevance_explanation text,
-  verification_status text not null check (verification_status in ('verified_live', 'search_link', 'curated_saved')) default 'search_link',
-  verified_at timestamptz,
-  category text,
-  created_at timestamptz not null default now()
-);
+    -- 18. resource_history
+    CREATE TABLE IF NOT EXISTS resource_history (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT REFERENCES learning_cycles(id) ON DELETE SET NULL,
+      resource_id TEXT REFERENCES resources(id) ON DELETE SET NULL,
+      url TEXT NOT NULL,
+      title TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      topic_id TEXT,
+      recommended_date TEXT NOT NULL,
+      opened_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 18. resource_history
-create table if not exists public.resource_history (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid references public.learning_cycles(id) on delete set null,
-  resource_id uuid references public.resources(id) on delete set null,
-  url text not null,
-  title text not null,
-  kind text not null,
-  topic_id text,
-  recommended_date date not null,
-  opened_at timestamptz,
-  created_at timestamptz not null default now()
-);
+    -- 19. revisions
+    CREATE TABLE IF NOT EXISTS revisions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      topic_id TEXT NOT NULL REFERENCES syllabus_topics(id) ON DELETE CASCADE,
+      initial_learning_date TEXT NOT NULL,
+      last_revision_date TEXT,
+      next_revision_date TEXT NOT NULL,
+      revision_count INTEGER NOT NULL DEFAULT 0,
+      interval_days INTEGER NOT NULL DEFAULT 3,
+      confidence INTEGER NOT NULL CHECK (confidence BETWEEN 1 AND 5) DEFAULT 2,
+      notes TEXT DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text),
+      UNIQUE(user_id, cycle_id, topic_id)
+    );
 
--- 19. revisions
-create table if not exists public.revisions (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  topic_id text not null references public.syllabus_topics(id) on delete cascade,
-  initial_learning_date date not null,
-  last_revision_date date,
-  next_revision_date date not null,
-  revision_count integer not null default 0,
-  interval_days integer not null default 3,
-  confidence integer not null check (confidence between 1 and 5) default 2,
-  notes text default '',
-  updated_at timestamptz not null default now(),
-  unique(user_id, cycle_id, topic_id)
-);
+    -- 20. daily_reviews
+    CREATE TABLE IF NOT EXISTS daily_reviews (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      cycle_id TEXT NOT NULL REFERENCES learning_cycles(id) ON DELETE CASCADE,
+      review_date TEXT NOT NULL,
+      completed_count INTEGER NOT NULL DEFAULT 0,
+      missed_count INTEGER NOT NULL DEFAULT 0,
+      study_minutes INTEGER NOT NULL DEFAULT 0,
+      energy_rating INTEGER,
+      focus_rating INTEGER,
+      reflection TEXT NOT NULL DEFAULT '',
+      blockers TEXT DEFAULT '',
+      ai_feedback TEXT DEFAULT '',
+      next_day_preview TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text),
+      UNIQUE(user_id, cycle_id, review_date)
+    );
 
--- 20. daily_reviews
-create table if not exists public.daily_reviews (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  cycle_id uuid not null references public.learning_cycles(id) on delete cascade,
-  review_date date not null,
-  completed_count integer not null default 0,
-  missed_count integer not null default 0,
-  study_minutes integer not null default 0,
-  energy_rating integer check (energy_rating between 1 and 5),
-  focus_rating integer check (focus_rating between 1 and 5),
-  reflection text not null default '',
-  blockers text default '',
-  ai_feedback text default '',
-  next_day_preview jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
-  unique(user_id, cycle_id, review_date)
-);
+    -- 21. ai_conversations
+    CREATE TABLE IF NOT EXISTS ai_conversations (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      mode TEXT NOT NULL CHECK (mode IN ('learn', 'explain', 'practice', 'debug', 'quiz', 'revise')) DEFAULT 'learn',
+      track_id TEXT REFERENCES learning_tracks(id),
+      topic_id TEXT REFERENCES syllabus_topics(id),
+      role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+      content TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'local_adaptive',
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 21. ai_conversations
-create table if not exists public.ai_conversations (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.profiles(id) on delete cascade,
-  mode text not null check (mode in ('learn', 'explain', 'practice', 'debug', 'quiz', 'revise')) default 'learn',
-  track_id text references public.learning_tracks(id),
-  topic_id text references public.syllabus_topics(id),
-  role text not null check (role in ('user', 'assistant')),
-  content text not null,
-  provider text not null default 'local_adaptive',
-  created_at timestamptz not null default now()
-);
+    -- 22. user_settings
+    CREATE TABLE IF NOT EXISTS user_settings (
+      user_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+      daily_study_minutes INTEGER NOT NULL DEFAULT 240,
+      distribution TEXT NOT NULL DEFAULT '{"ai":30,"java":40,"web":20,"other":10}',
+      preferred_study_hours TEXT NOT NULL DEFAULT '07:00 - 11:00, 19:00 - 21:00',
+      water_goal_glasses INTEGER NOT NULL DEFAULT 8,
+      timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata',
+      theme TEXT NOT NULL CHECK (theme IN ('dark', 'light', 'system')) DEFAULT 'dark',
+      notifications_enabled INTEGER NOT NULL DEFAULT 1,
+      ai_provider TEXT NOT NULL CHECK (ai_provider IN ('auto', 'gemini', 'openai', 'local_adaptive')) DEFAULT 'auto',
+      revision_intervals TEXT NOT NULL DEFAULT '[1, 3, 7, 14, 30]',
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- 22. user_settings
-create table if not exists public.user_settings (
-  user_id uuid primary key references public.profiles(id) on delete cascade,
-  daily_study_minutes integer not null default 240,
-  distribution jsonb not null default '{"ai":30,"java":40,"web":20,"other":10}'::jsonb,
-  preferred_study_hours text not null default '07:00 - 11:00, 19:00 - 21:00',
-  water_goal_glasses integer not null default 8,
-  timezone text not null default 'Asia/Kolkata',
-  theme text not null check (theme in ('dark', 'light', 'system')) default 'dark',
-  notifications_enabled boolean not null default true,
-  ai_provider text not null check (ai_provider in ('auto', 'gemini', 'openai', 'local_adaptive')) default 'auto',
-  revision_intervals jsonb not null default '[1, 3, 7, 14, 30]'::jsonb,
-  updated_at timestamptz not null default now()
-);
+    -- Server-side encrypted API credentials per user (never exposed to browser)
+    CREATE TABLE IF NOT EXISTS user_secrets (
+      user_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+      gemini_api_key_enc TEXT,
+      openai_api_key_enc TEXT,
+      youtube_api_key_enc TEXT,
+      updated_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
 
--- Enable Row Level Security across all user-owned tables
-do $$
-declare tbl text;
-begin
-  foreach tbl in array array[
-    'profiles','learning_cycles','topic_progress','daily_plans','daily_tasks',
-    'task_history','study_sessions','coding_problems','projects','habits',
-    'habit_logs','water_logs','exercise_logs','notes','resources',
-    'resource_history','revisions','daily_reviews','ai_conversations','user_settings'
-  ] loop
-    execute format('alter table public.%I enable row level security;', tbl);
-  end loop;
-end $$;
-
--- Example RLS Policies (auth.uid() = user_id / id)
-create policy "Users own profile" on public.profiles for all using (auth.uid() = id) with check (auth.uid() = id);
-create policy "Users own cycles" on public.learning_cycles for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own topic_progress" on public.topic_progress for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own daily_plans" on public.daily_plans for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own daily_tasks" on public.daily_tasks for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own task_history" on public.task_history for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own study_sessions" on public.study_sessions for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own coding_problems" on public.coding_problems for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own projects" on public.projects for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own habits" on public.habits for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own habit_logs" on public.habit_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own water_logs" on public.water_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own exercise_logs" on public.exercise_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own notes" on public.notes for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own resources" on public.resources for all using (user_id is null or auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own resource_history" on public.resource_history for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own revisions" on public.revisions for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own daily_reviews" on public.daily_reviews for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own ai_conversations" on public.ai_conversations for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "Users own user_settings" on public.user_settings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+    -- Persistent user notifications
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'info',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (NOW()::text)
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read, created_at);

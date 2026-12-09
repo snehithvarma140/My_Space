@@ -2,14 +2,10 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import cookieParser from 'cookie-parser';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb } from './db/connection.ts';
-import { initSchema } from './db/schema.ts';
-import { seedTracksAndSyllabus } from './db/syllabusSeed.ts';
+import { initializeDb } from './db/connection.ts';
 
-import authRoutes from './routes/auth.ts';
 import cyclesRoutes from './routes/cycles.ts';
 import syllabusRoutes from './routes/syllabus.ts';
 import tasksRoutes from './routes/tasks.ts';
@@ -24,14 +20,10 @@ import discoveryRoutes from './routes/discovery.ts';
 import settingsRoutes from './routes/settings.ts';
 
 export function createApp() {
-  const sessionSecret = process.env.SESSION_SECRET;
-  if (process.env.NODE_ENV === 'production' && (!sessionSecret || sessionSecret.length < 32)) {
-    throw new Error('Production requires SESSION_SECRET to contain at least 32 characters.');
+  const appSecret = process.env.APP_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!appSecret || appSecret.length < 32)) {
+    throw new Error('Production requires APP_SECRET to contain at least 32 characters.');
   }
-
-  const db = getDb();
-  initSchema(db);
-  seedTracksAndSyllabus(db);
 
   const app = express();
   app.use(
@@ -42,17 +34,22 @@ export function createApp() {
   app.use(
     cors({
       origin: true,
-      credentials: true,
     }),
   );
   app.use(express.json({ limit: '1mb' }));
-  app.use(cookieParser());
+  app.use(async (_req, _res, next) => {
+    try {
+      await initializeDb();
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.get('/api/health-check', (_req, res) => {
     res.json({ ok: true, service: 'SkillForge API' });
   });
 
-  app.use('/api/auth', authRoutes);
   app.use('/api/cycles', cyclesRoutes);
   app.use('/api/syllabus', syllabusRoutes);
   app.use('/api/tasks', tasksRoutes);

@@ -12,7 +12,6 @@ import {
   Menu,
   X,
   Flame,
-  LogOut,
 } from 'lucide-react';
 import type { LearningCycle, NotificationItem, SectionId, UserProfile } from '../types/skillforge';
 
@@ -37,7 +36,6 @@ interface AppShellProps {
   onOpenSettings: () => void;
   onOpenTutor: () => void;
   onMarkNotificationsRead: () => void;
-  onLogout: () => void;
   children: React.ReactNode;
 }
 
@@ -66,7 +64,6 @@ export function AppShell({
   onOpenSettings,
   onOpenTutor,
   onMarkNotificationsRead,
-  onLogout,
   children,
 }: AppShellProps) {
   const mobileDrawerRef = useRef<HTMLDialogElement>(null);
@@ -153,14 +150,6 @@ export function AppShell({
               {activeCycle ? `Cycle #${activeCycle.cycle_number} · Day ${dayNumber}` : 'Cycle inactive — Start on Dashboard'}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[var(--text-secondary)] hover:text-[#FF647C] hover:bg-[#FF647C]/10 transition"
-          >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sign out ({user.email})</span>
-          </button>
         </div>
       </aside>
 
@@ -189,17 +178,6 @@ export function AppShell({
             </button>
           </div>
           <div className="flex-1">{renderNavButtons(closeMobileDrawer)}</div>
-          <button
-            type="button"
-            onClick={() => {
-              closeMobileDrawer();
-              onLogout();
-            }}
-            className="mt-4 flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-[var(--text-secondary)] hover:text-[#FF647C] border border-[var(--border-subtle)]"
-          >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span>Sign out</span>
-          </button>
         </div>
       </dialog>
 

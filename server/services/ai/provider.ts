@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../../db/connection.ts';
 import { decryptSecret } from '../../utils/crypto.ts';
 
 export type ResolvedAiProvider =
@@ -6,12 +6,12 @@ export type ResolvedAiProvider =
   | { kind: 'openai'; apiKey: string; model: string }
   | { kind: 'local_adaptive' };
 
-export function resolveAiProvider(db: DatabaseSync, userId: string): ResolvedAiProvider {
-  const settings = db
+export async function resolveAiProvider(db: Database, userId: string): Promise<ResolvedAiProvider> {
+  const settings = await db
     .prepare('SELECT ai_provider FROM user_settings WHERE user_id = ?')
     .get(userId) as { ai_provider: string } | undefined;
 
-  const secrets = db
+  const secrets = await db
     .prepare('SELECT gemini_api_key_enc, openai_api_key_enc FROM user_secrets WHERE user_id = ?')
     .get(userId) as { gemini_api_key_enc?: string; openai_api_key_enc?: string } | undefined;
 
@@ -35,8 +35,8 @@ export function resolveAiProvider(db: DatabaseSync, userId: string): ResolvedAiP
   return { kind: 'local_adaptive' };
 }
 
-export function resolveYouTubeKey(db: DatabaseSync, userId: string): string | null {
-  const secrets = db
+export async function resolveYouTubeKey(db: Database, userId: string): Promise<string | null> {
+  const secrets = await db
     .prepare('SELECT youtube_api_key_enc FROM user_secrets WHERE user_id = ?')
     .get(userId) as { youtube_api_key_enc?: string } | undefined;
   return decryptSecret(secrets?.youtube_api_key_enc) || process.env.YOUTUBE_API_KEY || null;

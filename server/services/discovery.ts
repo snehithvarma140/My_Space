@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../db/connection.ts';
 import { resolveYouTubeKey } from './ai/provider.ts';
 
 export interface DiscoveredResource {
@@ -93,7 +93,7 @@ function parseIsoDuration(iso: string): string {
 }
 
 export async function discoverYouTubeResources(
-  db: DatabaseSync,
+  db: Database,
   params: {
     userId: string;
     topics: Array<{ id?: string | null; name: string; trackId: string }>;
@@ -101,10 +101,10 @@ export async function discoverYouTubeResources(
     localDate: string;
   },
 ): Promise<{ items: DiscoveredResource[]; mode: 'verified_api' | 'search_links' }> {
-  const ytKey = resolveYouTubeKey(db, params.userId);
+  const ytKey = await resolveYouTubeKey(db, params.userId);
   const seenUrls = new Set(
     (
-      db
+      await db
         .prepare('SELECT url FROM resource_history WHERE user_id = ?')
         .all(params.userId) as Array<{ url: string }>
     ).map((r) => r.url),
@@ -199,7 +199,7 @@ export async function discoverYouTubeResources(
 }
 
 export async function discoverPodcastEpisodes(
-  db: DatabaseSync,
+  db: Database,
   params: {
     userId: string;
     category?: string;
@@ -208,7 +208,7 @@ export async function discoverPodcastEpisodes(
 ): Promise<{ items: DiscoveredResource[]; liveVerifiedCount: number; errors: string[] }> {
   const seenUrls = new Set(
     (
-      db
+      await db
         .prepare('SELECT url FROM resource_history WHERE user_id = ?')
         .all(params.userId) as Array<{ url: string }>
     ).map((r) => r.url),
@@ -305,15 +305,15 @@ export async function discoverPodcastEpisodes(
   };
 }
 
-export function recordResourcesAndHistory(
-  db: DatabaseSync,
+export async function recordResourcesAndHistory(
+  db: Database,
   params: {
     userId: string;
     cycleId: string | null;
     localDate: string;
     items: DiscoveredResource[];
   },
-): void {
+): Promise<void> {
   const insertResource = db.prepare(`
     INSERT INTO resources (
       id, user_id, track_id, topic_id, kind, title, source_name, host_or_guest,
@@ -332,7 +332,7 @@ export function recordResourcesAndHistory(
       ? item.category.toLowerCase()
       : null;
 
-    insertResource.run(
+    await insertResource.run(
       item.id,
       params.userId,
       trackId,
@@ -351,7 +351,7 @@ export function recordResourcesAndHistory(
       item.category || null,
     );
 
-    insertHistory.run(
+    await insertHistory.run(
       crypto.randomUUID(),
       params.userId,
       params.cycleId,

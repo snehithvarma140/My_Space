@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from './connection.ts';
 
 interface RawModule {
   moduleName: string;
@@ -474,112 +474,111 @@ function slugify(input: string): string {
     .replace(/^-|-$/g, '');
 }
 
-export function seedTracksAndSyllabus(db: DatabaseSync): void {
-  const upsertTrack = db.prepare(`
-    INSERT INTO learning_tracks (id, name, slug, description, default_allocation_pct, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      name = excluded.name,
-      description = excluded.description,
-      default_allocation_pct = excluded.default_allocation_pct,
-      sort_order = excluded.sort_order
-  `);
-
-  const upsertTopic = db.prepare(`
-    INSERT INTO syllabus_topics (
-      id, track_id, module_name, module_order, name, description,
-      prerequisites, learning_objectives, subtopics, resources, exercises, projects,
-      estimated_minutes, difficulty, sort_order
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      module_name = excluded.module_name,
-      module_order = excluded.module_order,
-      name = excluded.name,
-      description = excluded.description,
-      prerequisites = excluded.prerequisites,
-      learning_objectives = excluded.learning_objectives,
-      subtopics = excluded.subtopics,
-      resources = excluded.resources,
-      exercises = excluded.exercises,
-      projects = excluded.projects,
-      estimated_minutes = excluded.estimated_minutes,
-      difficulty = excluded.difficulty,
-      sort_order = excluded.sort_order
-  `);
-
+export async function seedTracksAndSyllabus(db: Database): Promise<void> {
+  const tracks = TRACK_SPECS.map((track) => [
+    track.id,
+    track.name,
+    track.slug,
+    track.description,
+    track.defaultAllocationPct,
+    track.sortOrder,
+  ]);
+  const topics: Array<Array<string | number>> = [];
   let globalOrder = 1;
-  db.exec('BEGIN');
-  try {
-    for (const track of TRACK_SPECS) {
-      upsertTrack.run(
-        track.id,
-        track.name,
-        track.slug,
-        track.description,
-        track.defaultAllocationPct,
-        track.sortOrder,
-      );
 
-      let prevTopicId: string | null = null;
-      track.modules.forEach((mod, modIdx) => {
-        mod.topics.forEach((topicName, topicIdx) => {
-          const id = `${track.id}-${slugify(mod.moduleName)}-${topicIdx + 1}-${slugify(topicName)}`;
-          const prereqs = prevTopicId ? [prevTopicId] : [];
-          const objectives = [
-            `Understand core concepts and mental models behind ${topicName}`,
-            `Implement practical ${track.name} examples applying ${topicName}`,
-            `Identify common pitfalls and interview patterns for ${topicName}`,
-          ];
-          const subtopics = [
-            `${topicName} fundamentals & syntax`,
-            `Hands-on implementation patterns`,
-            `Edge cases & real-world usage`,
-          ];
-          const resources = [
-            {
-              title: `${topicName} — Official / Curated Search`,
-              url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.name} ${topicName} tutorial`)}`,
-              type: 'search_link',
-            },
-            {
-              title: `${topicName} Documentation Search`,
-              url: `https://developer.mozilla.org/en-US/search?q=${encodeURIComponent(topicName)}`,
-              type: 'docs_search',
-            },
-          ];
-          const exercises = [
-            `Write a clean summary note on ${topicName} in your own words`,
-            `Solve 2-3 focused exercises or build a small snippet using ${topicName}`,
-          ];
-          const projects =
-            mod.moduleName.toLowerCase().includes('project') || topicName.toLowerCase().includes('project')
-              ? [`Build and document: ${topicName}`]
-              : [];
+  for (const track of TRACK_SPECS) {
+    let previousTopicId: string | null = null;
+    for (const [moduleIndex, module] of track.modules.entries()) {
+      for (const [topicIndex, topicName] of module.topics.entries()) {
+        const id = `${track.id}-${slugify(module.moduleName)}-${topicIndex + 1}-${slugify(topicName)}`;
+        const objectives = [
+          `Understand core concepts and mental models behind ${topicName}`,
+          `Implement practical ${track.name} examples applying ${topicName}`,
+          `Identify common pitfalls and interview patterns for ${topicName}`,
+        ];
+        const subtopics = [
+          `${topicName} fundamentals & syntax`,
+          'Hands-on implementation patterns',
+          'Edge cases & real-world usage',
+        ];
+        const resources = [
+          {
+            title: `${topicName} — Official / Curated Search`,
+            url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track.name} ${topicName} tutorial`)}`,
+            type: 'search_link',
+          },
+          {
+            title: `${topicName} Documentation Search`,
+            url: `https://developer.mozilla.org/en-US/search?q=${encodeURIComponent(topicName)}`,
+            type: 'docs_search',
+          },
+        ];
+        const exercises = [
+          `Write a clean summary note on ${topicName} in your own words`,
+          `Solve 2-3 focused exercises or build a small snippet using ${topicName}`,
+        ];
+        const projects =
+          module.moduleName.toLowerCase().includes('project') || topicName.toLowerCase().includes('project')
+            ? [`Build and document: ${topicName}`]
+            : [];
 
-          upsertTopic.run(
-            id,
-            track.id,
-            mod.moduleName,
-            modIdx + 1,
-            topicName,
-            `Master ${topicName} in ${mod.moduleName} (${track.name} track).`,
-            JSON.stringify(prereqs),
-            JSON.stringify(objectives),
-            JSON.stringify(subtopics),
-            JSON.stringify(resources),
-            JSON.stringify(exercises),
-            JSON.stringify(projects),
-            mod.estimatedMinutes,
-            mod.difficulty,
-            globalOrder++,
-          );
-          prevTopicId = id;
-        });
-      });
+        topics.push([
+          id,
+          track.id,
+          module.moduleName,
+          moduleIndex + 1,
+          topicName,
+          `Master ${topicName} in ${module.moduleName} (${track.name} track).`,
+          JSON.stringify(previousTopicId ? [previousTopicId] : []),
+          JSON.stringify(objectives),
+          JSON.stringify(subtopics),
+          JSON.stringify(resources),
+          JSON.stringify(exercises),
+          JSON.stringify(projects),
+          module.estimatedMinutes,
+          module.difficulty,
+          globalOrder++,
+        ]);
+        previousTopicId = id;
+      }
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
   }
+
+  const tuple = (columnCount: number) => `(${Array(columnCount).fill('?').join(', ')})`;
+  const trackValues = tracks.map(() => tuple(6)).join(', ');
+  const topicValues = topics.map(() => tuple(15)).join(', ');
+
+  await db.transaction(async (transaction) => {
+    await transaction.prepare(`
+      INSERT INTO learning_tracks (id, name, slug, description, default_allocation_pct, sort_order)
+      VALUES ${trackValues}
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        description = excluded.description,
+        default_allocation_pct = excluded.default_allocation_pct,
+        sort_order = excluded.sort_order
+    `).run(...tracks.flat());
+
+    await transaction.prepare(`
+      INSERT INTO syllabus_topics (
+        id, track_id, module_name, module_order, name, description,
+        prerequisites, learning_objectives, subtopics, resources, exercises, projects,
+        estimated_minutes, difficulty, sort_order
+      ) VALUES ${topicValues}
+      ON CONFLICT(id) DO UPDATE SET
+        module_name = excluded.module_name,
+        module_order = excluded.module_order,
+        name = excluded.name,
+        description = excluded.description,
+        prerequisites = excluded.prerequisites,
+        learning_objectives = excluded.learning_objectives,
+        subtopics = excluded.subtopics,
+        resources = excluded.resources,
+        exercises = excluded.exercises,
+        projects = excluded.projects,
+        estimated_minutes = excluded.estimated_minutes,
+        difficulty = excluded.difficulty,
+        sort_order = excluded.sort_order
+    `).run(...topics.flat());
+  });
 }

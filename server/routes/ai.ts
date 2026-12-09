@@ -2,18 +2,18 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { createRateLimiter } from '../middleware/rateLimit.ts';
 import { diffLocalDays, getLocalDateString } from '../utils/dates.ts';
 import { generateDailyPlanData, saveDailyPlan } from '../services/ai/planner.ts';
 import { generateEndOfDayFeedback, runAiTutor } from '../services/ai/tutor.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
 const aiRateLimit = createRateLimiter({ windowMs: 60_000, maxRequests: 20, label: 'AI Endpoints' });
 
-router.post('/plan/generate', aiRateLimit, async (req: AuthenticatedRequest, res) => {
+router.post('/plan/generate', aiRateLimit, async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     feedback: z.string().max(600).optional(),
     asProposal: z.boolean().optional(),
@@ -26,7 +26,7 @@ router.post('/plan/generate', aiRateLimit, async (req: AuthenticatedRequest, res
 
   const db = getDb();
   const userId = req.user!.id;
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string; start_date: string } | undefined;
 
@@ -35,7 +35,7 @@ router.post('/plan/generate', aiRateLimit, async (req: AuthenticatedRequest, res
     return;
   }
 
-  const settings = db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
+  const settings = await db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
     timezone: string;
   };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
@@ -51,7 +51,7 @@ router.post('/plan/generate', aiRateLimit, async (req: AuthenticatedRequest, res
       feedback: parsed.data.feedback,
     });
 
-    const saved = saveDailyPlan(db, {
+    const saved = await saveDailyPlan(db, {
       userId,
       cycleId: activeCycle.id,
       planDate: localDate,
@@ -62,7 +62,7 @@ router.post('/plan/generate', aiRateLimit, async (req: AuthenticatedRequest, res
       supersedeExisting: true,
     });
 
-    const tasks = db
+    const tasks = await db
       .prepare('SELECT * FROM daily_tasks WHERE user_id = ? AND cycle_id = ? AND task_date = ?')
       .all(userId, activeCycle.id, localDate);
 
@@ -74,7 +74,7 @@ router.post('/plan/generate', aiRateLimit, async (req: AuthenticatedRequest, res
   }
 });
 
-router.post('/plan/:planId/decision', (req: AuthenticatedRequest, res) => {
+router.post('/plan/:planId/decision', async (req: WorkspaceRequest, res) => {
   const schema = z.object({ decision: z.enum(['accepted', 'rejected']) });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -83,29 +83,29 @@ router.post('/plan/:planId/decision', (req: AuthenticatedRequest, res) => {
   }
   const db = getDb();
   const planId = String(req.params.planId);
-  const plan = db
+  const plan = await db
     .prepare('SELECT id FROM daily_plans WHERE id = ? AND user_id = ?')
     .get(planId, req.user!.id);
   if (!plan) {
     res.status(404).json({ error: 'Plan not found' });
     return;
   }
-  db.prepare("UPDATE daily_plans SET status = ?, updated_at = datetime('now') WHERE id = ?").run(
+  await db.prepare("UPDATE daily_plans SET status = ?, updated_at = datetime('now') WHERE id = ?").run(
     parsed.data.decision,
     planId,
   );
   res.json({ ok: true, status: parsed.data.decision });
 });
 
-router.get('/tutor/history', (req: AuthenticatedRequest, res) => {
+router.get('/tutor/history', async (req: WorkspaceRequest, res) => {
   const db = getDb();
-  const messages = db
+  const messages = await db
     .prepare('SELECT * FROM ai_conversations WHERE user_id = ? ORDER BY created_at DESC LIMIT 60')
     .all(req.user!.id);
   res.json({ messages: messages.reverse() });
 });
 
-router.post('/tutor', aiRateLimit, async (req: AuthenticatedRequest, res) => {
+router.post('/tutor', aiRateLimit, async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     mode: z.enum(['learn', 'explain', 'practice', 'debug', 'quiz', 'revise']),
     prompt: z.string().trim().min(1).max(8000),
@@ -136,7 +136,7 @@ router.post('/tutor', aiRateLimit, async (req: AuthenticatedRequest, res) => {
       INSERT INTO ai_conversations (id, user_id, mode, track_id, topic_id, role, content, provider)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insertMsg.run(
+    await insertMsg.run(
       userMsgId,
       userId,
       parsed.data.mode,
@@ -146,7 +146,7 @@ router.post('/tutor', aiRateLimit, async (req: AuthenticatedRequest, res) => {
       parsed.data.prompt,
       out.provider,
     );
-    insertMsg.run(
+    await insertMsg.run(
       botMsgId,
       userId,
       parsed.data.mode,
@@ -163,7 +163,7 @@ router.post('/tutor', aiRateLimit, async (req: AuthenticatedRequest, res) => {
   }
 });
 
-router.post('/review', aiRateLimit, async (req: AuthenticatedRequest, res) => {
+router.post('/review', aiRateLimit, async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     energyRating: z.number().int().min(1).max(5),
     focusRating: z.number().int().min(1).max(5),
@@ -178,7 +178,7 @@ router.post('/review', aiRateLimit, async (req: AuthenticatedRequest, res) => {
 
   const db = getDb();
   const userId = req.user!.id;
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string; start_date: string } | undefined;
 
@@ -187,13 +187,13 @@ router.post('/review', aiRateLimit, async (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const settings = db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
+  const settings = await db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
     timezone: string;
   };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
   const dayNumber = diffLocalDays(activeCycle.start_date, localDate) + 1;
 
-  const counts = db
+  const counts = await db
     .prepare(`
       SELECT
         SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_count,
@@ -203,7 +203,7 @@ router.post('/review', aiRateLimit, async (req: AuthenticatedRequest, res) => {
     `)
     .get(userId, activeCycle.id, localDate) as { completed_count: number; remaining_count: number };
 
-  const study = db
+  const study = await db
     .prepare('SELECT COALESCE(SUM(duration_minutes), 0) AS mins FROM study_sessions WHERE user_id = ? AND session_date = ?')
     .get(userId, localDate) as { mins: number };
 
@@ -226,7 +226,7 @@ router.post('/review', aiRateLimit, async (req: AuthenticatedRequest, res) => {
       dayNumber: dayNumber + 1,
     });
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO daily_reviews (
         id, user_id, cycle_id, review_date, completed_count, missed_count, study_minutes,
         energy_rating, focus_rating, reflection, blockers, ai_feedback, next_day_preview
@@ -267,9 +267,9 @@ router.post('/review', aiRateLimit, async (req: AuthenticatedRequest, res) => {
   }
 });
 
-router.get('/reviews', (req: AuthenticatedRequest, res) => {
+router.get('/reviews', async (req: WorkspaceRequest, res) => {
   const db = getDb();
-  const reviews = db
+  const reviews = await db
     .prepare('SELECT * FROM daily_reviews WHERE user_id = ? ORDER BY review_date DESC LIMIT 14')
     .all(req.user!.id);
   res.json({ reviews });

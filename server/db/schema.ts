@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export function initSchema(db: DatabaseSync): void {
-  db.exec(`
-    -- 1. profiles (includes salted scrypt password hash, never plaintext)
+export function schemaSql(): string {
+  return `
+    -- 1. Single shared workspace profile.
     CREATE TABLE IF NOT EXISTS profiles (
       id TEXT PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
@@ -378,5 +378,9 @@ export function initSchema(db: DatabaseSync): void {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read, created_at);
-  `);
+  `;
+}
+
+export function initSchema(db: DatabaseSync): void {
+  db.exec(schemaSql());
 }

@@ -2,22 +2,22 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { addDaysToDateString, getLocalDateString } from '../utils/dates.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
-router.get('/', (req: AuthenticatedRequest, res) => {
+router.get('/', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
   const trackFilter = req.query.trackId as string | undefined;
 
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
-  const tracks = db.prepare('SELECT * FROM learning_tracks ORDER BY sort_order ASC').all();
+  const tracks = await db.prepare('SELECT * FROM learning_tracks ORDER BY sort_order ASC').all();
 
   const topicsQuery = trackFilter
     ? `SELECT st.*,
@@ -50,8 +50,8 @@ router.get('/', (req: AuthenticatedRequest, res) => {
 
   const cycleId = activeCycle?.id || '__none__';
   const rows = trackFilter
-    ? db.prepare(topicsQuery).all(userId, cycleId, userId, cycleId, trackFilter)
-    : db.prepare(topicsQuery).all(userId, cycleId, userId, cycleId);
+    ? await db.prepare(topicsQuery).all(userId, cycleId, userId, cycleId, trackFilter)
+    : await db.prepare(topicsQuery).all(userId, cycleId, userId, cycleId);
 
   const topics = (rows as Array<Record<string, unknown>>).map((row) => ({
     ...row,
@@ -74,7 +74,7 @@ const updateProgressSchema = z.object({
   notes: z.string().max(10000).optional(),
 });
 
-router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
+router.patch('/topics/:topicId/progress', async (req: WorkspaceRequest, res) => {
   const parsed = updateProgressSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid topic progress payload', details: parsed.error.flatten() });
@@ -85,7 +85,7 @@ router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const topicId = String(req.params.topicId);
 
-  const topic = db.prepare('SELECT id, track_id FROM syllabus_topics WHERE id = ?').get(topicId) as
+  const topic = await db.prepare('SELECT id, track_id FROM syllabus_topics WHERE id = ?').get(topicId) as
     | { id: string; track_id: string }
     | undefined;
   if (!topic) {
@@ -93,7 +93,7 @@ router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
@@ -102,12 +102,12 @@ router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const settings = db
+  const settings = await db
     .prepare('SELECT timezone, revision_intervals FROM user_settings WHERE user_id = ?')
     .get(userId) as { timezone: string; revision_intervals: string } | undefined;
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
 
-  const existing = db
+  const existing = await db
     .prepare('SELECT * FROM topic_progress WHERE user_id = ? AND cycle_id = ? AND topic_id = ?')
     .get(userId, activeCycle.id, topicId) as
     | { time_spent_minutes: number; confidence: number; notes: string; completed_at: string | null }
@@ -125,7 +125,7 @@ router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
       ? existing?.completed_at || new Date().toISOString()
       : null;
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO topic_progress (id, user_id, cycle_id, topic_id, status, time_spent_minutes, confidence, notes, completed_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     ON CONFLICT(user_id, cycle_id, topic_id) DO UPDATE SET
@@ -148,7 +148,7 @@ router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
   );
 
   if (parsed.data.addMinutes && parsed.data.addMinutes > 0) {
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO study_sessions (id, user_id, cycle_id, track_id, topic_id, session_date, duration_minutes, notes)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'Topic study log')
     `).run(crypto.randomUUID(), userId, activeCycle.id, topic.track_id, topicId, localDate, parsed.data.addMinutes);
@@ -160,7 +160,7 @@ router.patch('/topics/:topicId/progress', (req: AuthenticatedRequest, res) => {
     const firstInterval = parsed.data.status === 'needs_revision' ? 1 : intervals[0] || 3;
     const nextDate = addDaysToDateString(localDate, firstInterval);
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO revisions (id, user_id, cycle_id, topic_id, initial_learning_date, next_revision_date, revision_count, interval_days, confidence)
       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
       ON CONFLICT(user_id, cycle_id, topic_id) DO UPDATE SET

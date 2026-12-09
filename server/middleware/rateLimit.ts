@@ -1,5 +1,5 @@
 import type { NextFunction, Response } from 'express';
-import type { AuthenticatedRequest } from './auth.ts';
+import type { WorkspaceRequest } from './workspace.ts';
 
 interface Bucket {
   timestamps: number[];
@@ -8,7 +8,7 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 
 export function createRateLimiter(options: { windowMs: number; maxRequests: number; label: string }) {
-  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+  return (req: WorkspaceRequest, res: Response, next: NextFunction): void => {
     const key = `${options.label}:${req.user?.id || req.ip || 'anon'}`;
     const now = Date.now();
     const cutoff = now - options.windowMs;

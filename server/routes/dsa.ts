@@ -2,10 +2,10 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
 const problemSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -20,28 +20,28 @@ const problemSchema = z.object({
   revisionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 });
 
-router.get('/', (req: AuthenticatedRequest, res) => {
+router.get('/', async (req: WorkspaceRequest, res) => {
   const db = getDb();
-  const problems = db
+  const problems = await db
     .prepare('SELECT * FROM coding_problems WHERE user_id = ? ORDER BY updated_at DESC, created_at DESC')
     .all(req.user!.id);
   res.json({ problems });
 });
 
-router.post('/', (req: AuthenticatedRequest, res) => {
+router.post('/', async (req: WorkspaceRequest, res) => {
   const parsed = problemSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid coding problem payload', details: parsed.error.flatten() });
     return;
   }
   const db = getDb();
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(req.user!.id) as { id: string } | undefined;
 
   const id = crypto.randomUUID();
   const solvedAt = parsed.data.status === 'solved' ? new Date().toISOString() : null;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO coding_problems (
       id, user_id, cycle_id, title, url, platform, topic, difficulty,
       attempt_count, status, time_taken_minutes, notes, revision_date, solved_at
@@ -62,11 +62,11 @@ router.post('/', (req: AuthenticatedRequest, res) => {
     parsed.data.revisionDate || null,
     solvedAt,
   );
-  const problem = db.prepare('SELECT * FROM coding_problems WHERE id = ?').get(id);
+  const problem = await db.prepare('SELECT * FROM coding_problems WHERE id = ?').get(id);
   res.status(201).json({ problem });
 });
 
-router.patch('/:id', (req: AuthenticatedRequest, res) => {
+router.patch('/:id', async (req: WorkspaceRequest, res) => {
   const parsed = problemSchema.partial().safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid problem update' });
@@ -75,7 +75,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
   const problemId = String(req.params.id);
-  const existing = db
+  const existing = await db
     .prepare('SELECT * FROM coding_problems WHERE id = ? AND user_id = ?')
     .get(problemId, userId) as
     | {
@@ -101,7 +101,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
   const solvedAt =
     nextStatus === 'solved' ? existing.solved_at || new Date().toISOString() : null;
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE coding_problems SET
       title = ?, url = ?, platform = ?, topic = ?, difficulty = ?,
       attempt_count = ?, status = ?, time_taken_minutes = ?, notes = ?,
@@ -123,20 +123,20 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
     userId,
   );
 
-  const updated = db.prepare('SELECT * FROM coding_problems WHERE id = ?').get(problemId);
+  const updated = await db.prepare('SELECT * FROM coding_problems WHERE id = ?').get(problemId);
   res.json({ problem: updated });
 });
 
-router.delete('/:id', (req: AuthenticatedRequest, res) => {
+router.delete('/:id', async (req: WorkspaceRequest, res) => {
   const db = getDb();
-  db.prepare('DELETE FROM coding_problems WHERE id = ? AND user_id = ?').run(String(req.params.id), req.user!.id);
+  await db.prepare('DELETE FROM coding_problems WHERE id = ? AND user_id = ?').run(String(req.params.id), req.user!.id);
   res.json({ ok: true });
 });
 
-router.post('/starter-sheet', (req: AuthenticatedRequest, res) => {
+router.post('/starter-sheet', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const existingCount = db
+  const existingCount = await db
     .prepare('SELECT COUNT(*) AS cnt FROM coding_problems WHERE user_id = ?')
     .get(userId) as { cnt: number };
 
@@ -145,7 +145,7 @@ router.post('/starter-sheet', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
@@ -164,20 +164,15 @@ router.post('/starter-sheet', (req: AuthenticatedRequest, res) => {
     { title: 'Median of Two Sorted Arrays', url: 'https://leetcode.com/problems/median-of-two-sorted-arrays/', platform: 'LeetCode', topic: 'Binary search', difficulty: 'hard' },
   ];
 
-  const stmt = db.prepare(`
-    INSERT INTO coding_problems (id, user_id, cycle_id, title, url, platform, topic, difficulty, attempt_count, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'todo')
-  `);
-  db.exec('BEGIN');
-  try {
+  await db.transaction(async (transaction) => {
+    const stmt = transaction.prepare(`
+      INSERT INTO coding_problems (id, user_id, cycle_id, title, url, platform, topic, difficulty, attempt_count, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 'todo')
+    `);
     for (const p of starter) {
-      stmt.run(crypto.randomUUID(), userId, activeCycle?.id || null, p.title, p.url, p.platform, p.topic, p.difficulty);
+      await stmt.run(crypto.randomUUID(), userId, activeCycle?.id || null, p.title, p.url, p.platform, p.topic, p.difficulty);
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 
   res.status(201).json({ added: starter.length });
 });

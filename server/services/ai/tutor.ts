@@ -1,10 +1,10 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../../db/connection.ts';
 import { callExternalLlm, resolveAiProvider } from './provider.ts';
 
 export type TutorMode = 'learn' | 'explain' | 'practice' | 'debug' | 'quiz' | 'revise';
 
 export async function runAiTutor(
-  db: DatabaseSync,
+  db: Database,
   params: {
     userId: string;
     mode: TutorMode;
@@ -15,7 +15,7 @@ export async function runAiTutor(
 ): Promise<{ reply: string; provider: string }> {
   let topicContext = '';
   if (params.topicId) {
-    const topic = db
+    const topic = await db
       .prepare('SELECT name, module_name, track_id, description, learning_objectives FROM syllabus_topics WHERE id = ?')
       .get(params.topicId) as
       | { name: string; module_name: string; track_id: string; description: string; learning_objectives: string }
@@ -25,7 +25,7 @@ export async function runAiTutor(
     }
   }
 
-  const provider = resolveAiProvider(db, params.userId);
+  const provider = await resolveAiProvider(db, params.userId);
   if (provider.kind !== 'local_adaptive') {
     const modeDirectives: Record<TutorMode, string> = {
       learn: 'Teach the concept step-by-step from intuition to concrete code examples and common pitfalls.',
@@ -105,7 +105,7 @@ Format clearly using clean Markdown with fenced code blocks.`,
 }
 
 export async function runNoteAiTool(
-  db: DatabaseSync,
+  db: Database,
   params: {
     userId: string;
     action: 'summarize' | 'simplify' | 'flashcards' | 'quiz' | 'key_concepts' | 'revision_notes';
@@ -113,7 +113,7 @@ export async function runNoteAiTool(
     content: string;
   },
 ): Promise<{ result: string; provider: string }> {
-  const provider = resolveAiProvider(db, params.userId);
+  const provider = await resolveAiProvider(db, params.userId);
   const actionLabels: Record<typeof params.action, string> = {
     summarize: 'Create a concise executive summary with bullet points.',
     simplify: 'Rewrite in simple, intuitive language with clear analogies.',
@@ -169,7 +169,7 @@ export async function runNoteAiTool(
 }
 
 export async function generateEndOfDayFeedback(
-  db: DatabaseSync,
+  db: Database,
   params: {
     userId: string;
     dayNumber: number;
@@ -180,7 +180,7 @@ export async function generateEndOfDayFeedback(
     blockers: string;
   },
 ): Promise<{ feedback: string; provider: string }> {
-  const provider = resolveAiProvider(db, params.userId);
+  const provider = await resolveAiProvider(db, params.userId);
 
   if (provider.kind !== 'local_adaptive') {
     const feedback = await callExternalLlm(provider, {

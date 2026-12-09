@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { createRateLimiter } from '../middleware/rateLimit.ts';
 import { getLocalDateString } from '../utils/dates.ts';
 import {
@@ -11,23 +11,23 @@ import {
 } from '../services/discovery.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
 const discoveryLimit = createRateLimiter({ windowMs: 60_000, maxRequests: 12, label: 'Resource Discovery' });
 
-router.get('/resources', (req: AuthenticatedRequest, res) => {
+router.get('/resources', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const resources = db
+  const resources = await db
     .prepare('SELECT * FROM resources WHERE user_id = ? ORDER BY created_at DESC LIMIT 40')
     .all(userId);
-  const history = db
+  const history = await db
     .prepare('SELECT * FROM resource_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 50')
     .all(userId);
   res.json({ resources, history });
 });
 
-router.post('/discover', discoveryLimit, async (req: AuthenticatedRequest, res) => {
+router.post('/discover', discoveryLimit, async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     category: z
       .enum([
@@ -52,15 +52,15 @@ router.post('/discover', discoveryLimit, async (req: AuthenticatedRequest, res) 
 
   const db = getDb();
   const userId = req.user!.id;
-  const settings = db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
+  const settings = await db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
     timezone: string;
   };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
-  const activeTasks = db
+  const activeTasks = await db
     .prepare(`
       SELECT DISTINCT dt.track_id, dt.topic_id, COALESCE(st.name, dt.title) AS name
       FROM daily_tasks dt
@@ -94,7 +94,7 @@ router.post('/discover', discoveryLimit, async (req: AuthenticatedRequest, res) 
   ]);
 
   const combined = [...yt.items, ...pods.items];
-  recordResourcesAndHistory(db, {
+  await recordResourcesAndHistory(db, {
     userId,
     cycleId: activeCycle?.id || null,
     localDate,
@@ -110,9 +110,9 @@ router.post('/discover', discoveryLimit, async (req: AuthenticatedRequest, res) 
   });
 });
 
-router.post('/history/:id/open', (req: AuthenticatedRequest, res) => {
+router.post('/history/:id/open', async (req: WorkspaceRequest, res) => {
   const db = getDb();
-  db.prepare(`
+  await db.prepare(`
     UPDATE resource_history SET opened_at = datetime('now')
     WHERE id = ? AND user_id = ?
   `).run(String(req.params.id), req.user!.id);

@@ -1,23 +1,23 @@
 import { Router } from 'express';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { addDaysToDateString, getLocalDateString } from '../utils/dates.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
-router.get('/', (req: AuthenticatedRequest, res) => {
+router.get('/', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
   const range = (req.query.range as string) || '30d';
 
-  const settings = db
+  const settings = await db
     .prepare('SELECT timezone, daily_study_minutes FROM user_settings WHERE user_id = ?')
     .get(userId) as { timezone: string; daily_study_minutes: number } | undefined;
   const tz = settings?.timezone || 'Asia/Kolkata';
   const localDate = getLocalDateString(tz);
 
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT * FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string; start_date: string } | undefined;
 
@@ -27,7 +27,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
   const cycleId = activeCycle?.id || '__none__';
 
   // Track-wise & overall syllabus progress (real DB)
-  const trackRows = db
+  const trackRows = await db
     .prepare(`
       SELECT lt.id, lt.name,
              COUNT(st.id) AS total_topics,
@@ -52,7 +52,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
   const overallProgressPct = totalTopics > 0 ? Math.round((completedTopics / totalTopics) * 100) : 0;
 
   // Daily study hours
-  const studyRows = db
+  const studyRows = await db
     .prepare(`
       SELECT session_date AS date, COALESCE(SUM(duration_minutes), 0) AS minutes
       FROM study_sessions
@@ -62,7 +62,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
     `)
     .all(userId, startDate, localDate) as Array<{ date: string; minutes: number }>;
 
-  const todayStudyRow = db
+  const todayStudyRow = await db
     .prepare(`
       SELECT COALESCE(SUM(duration_minutes), 0) AS minutes
       FROM study_sessions
@@ -86,7 +86,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
   }));
 
   // Completed and missed tasks by date
-  const taskSeries = db
+  const taskSeries = await db
     .prepare(`
       SELECT task_date AS date,
              SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
@@ -100,7 +100,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
     .all(userId, startDate, localDate);
 
   // DSA problems solved stats
-  const dsaStats = db
+  const dsaStats = await db
     .prepare(`
       SELECT COUNT(*) AS total,
              SUM(CASE WHEN status = 'solved' THEN 1 ELSE 0 END) AS solved,
@@ -116,10 +116,10 @@ router.get('/', (req: AuthenticatedRequest, res) => {
 
   // Habit consistency
   const activeHabitsCount = (
-    db.prepare('SELECT COUNT(*) AS cnt FROM habits WHERE user_id = ? AND is_active = 1').get(userId) as { cnt: number }
+    await db.prepare('SELECT COUNT(*) AS cnt FROM habits WHERE user_id = ? AND is_active = 1').get(userId) as { cnt: number }
   ).cnt;
 
-  const habitSeriesRaw = db
+  const habitSeriesRaw = await db
     .prepare(`
       SELECT log_date AS date, SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS completed_count
       FROM habit_logs
@@ -137,7 +137,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
   }));
 
   // Water history
-  const waterHistory = db
+  const waterHistory = await db
     .prepare(`
       SELECT log_date AS date, glasses, goal_glasses
       FROM water_logs
@@ -147,7 +147,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
     .all(userId, startDate, localDate);
 
   // Learning streak (real consecutive days with completed task OR >=15m study)
-  const activeDaysRows = db
+  const activeDaysRows = await db
     .prepare(`
       SELECT DISTINCT d AS active_date FROM (
         SELECT task_date AS d FROM daily_tasks WHERE user_id = ? AND status = 'completed'

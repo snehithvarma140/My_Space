@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Database } from '../../db/connection.ts';
 import { z } from 'zod';
 import { callExternalLlm, resolveAiProvider } from './provider.ts';
 
@@ -39,7 +39,7 @@ interface CandidateTopic {
 }
 
 export async function generateDailyPlanData(
-  db: DatabaseSync,
+  db: Database,
   params: {
     userId: string;
     cycleId: string;
@@ -49,7 +49,7 @@ export async function generateDailyPlanData(
     feedback?: string;
   },
 ): Promise<{ plan: DailyPlanOutput; provider: string; distribution: Record<string, number>; totalMinutes: number }> {
-  const settings = db
+  const settings = await db
     .prepare('SELECT daily_study_minutes, distribution FROM user_settings WHERE user_id = ?')
     .get(params.userId) as { daily_study_minutes: number; distribution: string } | undefined;
 
@@ -60,7 +60,7 @@ export async function generateDailyPlanData(
   >;
 
   // Gather user syllabus & progress for this cycle
-  const allTopics = db
+  const allTopics = await db
     .prepare(`
       SELECT st.id, st.track_id, st.module_name, st.name, st.difficulty, st.estimated_minutes,
              st.prerequisites, st.subtopics, st.sort_order,
@@ -77,7 +77,7 @@ export async function generateDailyPlanData(
   );
 
   // Gather recent missed tasks (limit to 2 realistic reschedules to avoid endless backlog)
-  const missedTasks = db
+  const missedTasks = await db
     .prepare(`
       SELECT title, track_id, topic_id, description, task_date
       FROM daily_tasks
@@ -94,7 +94,7 @@ export async function generateDailyPlanData(
     }>;
 
   // Gather due spaced revisions
-  const dueRevisions = db
+  const dueRevisions = await db
     .prepare(`
       SELECT r.topic_id, st.track_id, st.name, st.module_name, r.confidence
       FROM revisions r
@@ -143,7 +143,7 @@ export async function generateDailyPlanData(
     other: pickNextTopics('other', 2),
   };
 
-  const provider = resolveAiProvider(db, params.userId);
+  const provider = await resolveAiProvider(db, params.userId);
 
   if (provider.kind !== 'local_adaptive') {
     const systemPrompt = `You are SkillForge AI, a senior technical learning mentor.
@@ -335,8 +335,8 @@ Rules:
   };
 }
 
-export function saveDailyPlan(
-  db: DatabaseSync,
+export async function saveDailyPlan(
+  db: Database,
   params: {
     userId: string;
     cycleId: string;
@@ -348,7 +348,7 @@ export function saveDailyPlan(
     supersedeExisting?: boolean;
   },
 ) {
-  const existingPlans = db
+  const existingPlans = await db
     .prepare('SELECT id, version FROM daily_plans WHERE user_id = ? AND cycle_id = ? AND plan_date = ? ORDER BY version DESC')
     .all(params.userId, params.cycleId, params.planDate) as Array<{ id: string; version: number }>;
 
@@ -356,23 +356,22 @@ export function saveDailyPlan(
   const planId = crypto.randomUUID();
   const totalMinutes = params.plan.tasks.reduce((s, t) => s + t.expectedMinutes, 0);
 
-  db.exec('BEGIN');
-  try {
+  await db.transaction(async (transaction) => {
     if (params.supersedeExisting !== false && existingPlans.length > 0) {
-      db.prepare(`
+      await transaction.prepare(`
         UPDATE daily_plans
         SET is_primary = 0, status = CASE WHEN status = 'accepted' THEN 'superseded' ELSE status END, updated_at = datetime('now')
         WHERE user_id = ? AND cycle_id = ? AND plan_date = ? AND is_primary = 1
       `).run(params.userId, params.cycleId, params.planDate);
 
       // Never overwrite completed or in-progress tasks! Only remove unstarted tasks from previous plan version if regenerating
-      db.prepare(`
+      await transaction.prepare(`
         DELETE FROM daily_tasks
         WHERE user_id = ? AND cycle_id = ? AND task_date = ? AND status = 'not_started'
       `).run(params.userId, params.cycleId, params.planDate);
     }
 
-    db.prepare(`
+    await transaction.prepare(`
       INSERT INTO daily_plans (
         id, user_id, cycle_id, plan_date, day_number, version, is_primary, status,
         main_goal, total_study_minutes, distribution, ai_rationale
@@ -391,7 +390,7 @@ export function saveDailyPlan(
       params.plan.rationale,
     );
 
-    const insertTask = db.prepare(`
+    const insertTask = transaction.prepare(`
       INSERT INTO daily_tasks (
         id, user_id, cycle_id, daily_plan_id, track_id, topic_id, task_date,
         title, description, subtopic, task_type, expected_minutes, priority,
@@ -403,11 +402,11 @@ export function saveDailyPlan(
       // Ensure topicId exists if provided
       let validTopicId: string | null = null;
       if (t.topicId) {
-        const exists = db.prepare('SELECT id FROM syllabus_topics WHERE id = ?').get(t.topicId);
+        const exists = await transaction.prepare('SELECT id FROM syllabus_topics WHERE id = ?').get(t.topicId);
         if (exists) validTopicId = t.topicId;
       }
 
-      insertTask.run(
+      await insertTask.run(
         crypto.randomUUID(),
         params.userId,
         params.cycleId,
@@ -427,11 +426,7 @@ export function saveDailyPlan(
       );
     }
 
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 
-  return db.prepare('SELECT * FROM daily_plans WHERE id = ?').get(planId);
+  return await db.prepare('SELECT * FROM daily_plans WHERE id = ?').get(planId);
 }

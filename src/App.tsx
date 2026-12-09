@@ -1,12 +1,11 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ToastProvider, useToast } from './components/ToastProvider';
-import { AuthScreen } from './components/AuthScreen';
 import { AppShell } from './components/AppShell';
 import { TrackSectionView } from './components/TrackSectionView';
 import { NotesView } from './components/NotesView';
 import { AiTutorDialog } from './components/AiTutorDialog';
 import { SettingsDialog } from './components/SettingsDialog';
-import { apiRequest, ApiError } from './lib/api';
+import { apiRequest } from './lib/api';
 import type {
   AnalyticsData,
   CodingProblem,
@@ -34,9 +33,10 @@ const DashboardView = lazy(() =>
 
 function SkillForgeAppInner() {
   const { pushToast } = useToast();
-  const [authChecked, setAuthChecked] = useState(false);
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [keyStatus, setKeyStatus] = useState({
     geminiConfigured: false,
     openaiConfigured: false,
@@ -106,6 +106,7 @@ function SkillForgeAppInner() {
 
   const loadAll = useCallback(async () => {
     setLoadingData(true);
+    setLoadError('');
     try {
       const [settingsRes, cycleRes, syllabusRes, healthRes, notesRes, dsaRes, projRes, revRes, discRes, analyticsRes] =
         await Promise.all([
@@ -164,14 +165,11 @@ function SkillForgeAppInner() {
       setResources(discRes.resources);
       setAnalytics(analyticsRes);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        setUser(null);
-      } else {
-        pushToast((err as Error).message, 'error');
-      }
+      setLoadError((err as Error).message);
+      pushToast((err as Error).message, 'error');
     } finally {
       setLoadingData(false);
-      setAuthChecked(true);
+      setWorkspaceLoaded(true);
     }
   }, [analyticsRange, pushToast]);
 
@@ -184,15 +182,6 @@ function SkillForgeAppInner() {
       loadAnalytics(analyticsRange).catch((err: Error) => pushToast(err.message, 'error'));
     }
   }, [analyticsRange, user, loadAnalytics, pushToast]);
-
-  const handleLogout = async () => {
-    try {
-      await apiRequest('/api/auth/logout', { method: 'POST' });
-      setUser(null);
-    } catch (err) {
-      pushToast((err as Error).message, 'error');
-    }
-  };
 
   const handleNavigateToTopic = (trackId: TrackId, topicId: string) => {
     setActiveSection(trackId);
@@ -213,7 +202,7 @@ function SkillForgeAppInner() {
     }
   };
 
-  if (!authChecked) {
+  if (!workspaceLoaded) {
     return (
       <div className="min-h-screen bg-[var(--bg-main)] p-6 space-y-4">
         <div className="sf-skeleton h-14 w-full" />
@@ -226,7 +215,16 @@ function SkillForgeAppInner() {
   }
 
   if (!user || !settings) {
-    return <AuthScreen onSuccess={loadAll} />;
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-[var(--bg-main)] p-6 text-center">
+        <p className="text-sm text-[var(--text-secondary)]">
+          {loadError || 'Unable to load your learning workspace.'}
+        </p>
+        <button type="button" className="sf-btn-primary px-4 py-2 text-sm" onClick={() => void loadAll()}>
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -245,7 +243,6 @@ function SkillForgeAppInner() {
         tutorDialogRef.current?.showModal();
       }}
       onMarkNotificationsRead={handleMarkNotificationsRead}
-      onLogout={handleLogout}
     >
       {loadingData && topics.length === 0 ? (
         <div className="space-y-4">
@@ -328,7 +325,6 @@ function SkillForgeAppInner() {
         activeCycle={activeCycle}
         archivedCycles={archivedCycles}
         onRefreshAll={loadAll}
-        onLoggedOut={() => setUser(null)}
       />
     </AppShell>
   );

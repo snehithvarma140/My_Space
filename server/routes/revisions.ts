@@ -2,16 +2,16 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { addDaysToDateString, getLocalDateString } from '../utils/dates.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
-router.get('/', (req: AuthenticatedRequest, res) => {
+router.get('/', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
@@ -20,12 +20,12 @@ router.get('/', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const settings = db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
+  const settings = await db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
     timezone: string;
   };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
 
-  const revisions = db
+  const revisions = await db
     .prepare(`
       SELECT r.*, st.name AS topic_name, st.module_name, st.track_id
       FROM revisions r
@@ -39,7 +39,7 @@ router.get('/', (req: AuthenticatedRequest, res) => {
   res.json({ revisions, dueCount, localDate });
 });
 
-router.post('/schedule', (req: AuthenticatedRequest, res) => {
+router.post('/schedule', async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     topicId: z.string(),
     confidence: z.number().int().min(1).max(5).default(3),
@@ -54,7 +54,7 @@ router.post('/schedule', (req: AuthenticatedRequest, res) => {
 
   const db = getDb();
   const userId = req.user!.id;
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
@@ -63,7 +63,7 @@ router.post('/schedule', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const settings = db
+  const settings = await db
     .prepare('SELECT timezone, revision_intervals FROM user_settings WHERE user_id = ?')
     .get(userId) as { timezone: string; revision_intervals: string };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
@@ -71,7 +71,7 @@ router.post('/schedule', (req: AuthenticatedRequest, res) => {
   const interval = parsed.data.intervalDays || intervals[0] || 3;
   const nextDate = addDaysToDateString(localDate, interval);
 
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO revisions (id, user_id, cycle_id, topic_id, initial_learning_date, next_revision_date, revision_count, interval_days, confidence, notes)
     VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
     ON CONFLICT(user_id, cycle_id, topic_id) DO UPDATE SET
@@ -95,7 +95,7 @@ router.post('/schedule', (req: AuthenticatedRequest, res) => {
   res.json({ ok: true, nextRevisionDate: nextDate });
 });
 
-router.post('/:id/complete', (req: AuthenticatedRequest, res) => {
+router.post('/:id/complete', async (req: WorkspaceRequest, res) => {
   const schema = z.object({
     confidence: z.number().int().min(1).max(5),
     notes: z.string().max(1000).optional(),
@@ -108,7 +108,7 @@ router.post('/:id/complete', (req: AuthenticatedRequest, res) => {
 
   const db = getDb();
   const userId = req.user!.id;
-  const rev = db
+  const rev = await db
     .prepare('SELECT * FROM revisions WHERE id = ? AND user_id = ?')
     .get(String(req.params.id), userId) as
     | { id: string; cycle_id: string; topic_id: string; revision_count: number; notes: string }
@@ -119,7 +119,7 @@ router.post('/:id/complete', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const settings = db
+  const settings = await db
     .prepare('SELECT timezone, revision_intervals FROM user_settings WHERE user_id = ?')
     .get(userId) as { timezone: string; revision_intervals: string };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
@@ -130,7 +130,7 @@ router.post('/:id/complete', (req: AuthenticatedRequest, res) => {
   const nextInterval = intervals[intervalIdx] || 7;
   const nextDate = addDaysToDateString(localDate, nextInterval);
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE revisions SET
       last_revision_date = ?,
       next_revision_date = ?,
@@ -151,7 +151,7 @@ router.post('/:id/complete', (req: AuthenticatedRequest, res) => {
     userId,
   );
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE topic_progress
     SET confidence = ?,
         status = CASE WHEN ? >= 4 AND status = 'needs_revision' THEN 'completed' ELSE status END,

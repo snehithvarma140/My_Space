@@ -2,19 +2,19 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
-router.get('/', (req: AuthenticatedRequest, res) => {
+router.get('/', async (req: WorkspaceRequest, res) => {
   const db = getDb();
   const trackId = req.query.trackId as string | undefined;
   const rows = trackId
-    ? db
+    ? await db
         .prepare('SELECT * FROM projects WHERE user_id = ? AND track_id = ? ORDER BY created_at ASC')
         .all(req.user!.id, trackId)
-    : db.prepare('SELECT * FROM projects WHERE user_id = ? ORDER BY track_id ASC, created_at ASC').all(req.user!.id);
+    : await db.prepare('SELECT * FROM projects WHERE user_id = ? ORDER BY track_id ASC, created_at ASC').all(req.user!.id);
 
   const projects = (rows as Array<Record<string, unknown>>).map((p) => ({
     ...p,
@@ -34,7 +34,7 @@ const projectSchema = z.object({
   progressPct: z.number().int().min(0).max(100).default(0),
 });
 
-router.post('/', (req: AuthenticatedRequest, res) => {
+router.post('/', async (req: WorkspaceRequest, res) => {
   const parsed = projectSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid project payload' });
@@ -43,7 +43,7 @@ router.post('/', (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const id = crypto.randomUUID();
   const completedAt = parsed.data.status === 'completed' ? new Date().toISOString() : null;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO projects (id, user_id, track_id, title, description, status, repo_url, live_url, tech_stack, progress_pct, completed_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
@@ -59,11 +59,11 @@ router.post('/', (req: AuthenticatedRequest, res) => {
     parsed.data.status === 'completed' ? 100 : parsed.data.progressPct,
     completedAt,
   );
-  const created = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Record<string, unknown>;
+  const created = await db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Record<string, unknown>;
   res.status(201).json({ project: { ...created, tech_stack: JSON.parse(String(created.tech_stack || '[]')) } });
 });
 
-router.patch('/:id', (req: AuthenticatedRequest, res) => {
+router.patch('/:id', async (req: WorkspaceRequest, res) => {
   const parsed = projectSchema.partial().safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid project update' });
@@ -72,7 +72,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
   const db = getDb();
   const userId = req.user!.id;
   const projectId = String(req.params.id);
-  const existing = db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(projectId, userId) as
+  const existing = await db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(projectId, userId) as
     | {
         title: string;
         description: string;
@@ -98,7 +98,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
         : existing.progress_pct;
   const completedAt = nextStatus === 'completed' ? existing.completed_at || new Date().toISOString() : null;
 
-  db.prepare(`
+  await db.prepare(`
     UPDATE projects SET
       title = ?, description = ?, status = ?, repo_url = ?, live_url = ?,
       tech_stack = ?, progress_pct = ?, completed_at = ?, updated_at = datetime('now')
@@ -115,7 +115,7 @@ router.patch('/:id', (req: AuthenticatedRequest, res) => {
     projectId,
     userId,
   );
-  const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as Record<string, unknown>;
+  const updated = await db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as Record<string, unknown>;
   res.json({ project: { ...updated, tech_stack: JSON.parse(String(updated.tech_stack || '[]')) } });
 });
 

@@ -2,15 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../index.ts';
-import { closeDb } from '../db/connection.ts';
+import { closeDb, toPostgresSql } from '../db/connection.ts';
 
 process.env.SQLITE_DB_PATH = ':memory:';
-process.env.SESSION_SECRET = 'test-session-secret-for-skillforge-suite-32chars';
+process.env.APP_SECRET = 'test-secret-for-skillforge-api-suite-32-characters';
 
 let server: http.Server;
 let baseUrl: string;
-let cookieHeader = '';
 const initialNodeEnv = process.env.NODE_ENV;
+
+test('translates SQLite statements for Supabase PostgreSQL', () => {
+  assert.equal(
+    toPostgresSql("INSERT OR IGNORE INTO habits (id) VALUES (?)"),
+    'INSERT INTO habits (id) VALUES ($1) ON CONFLICT DO NOTHING',
+  );
+  assert.equal(
+    toPostgresSql("UPDATE notes SET updated_at = datetime('now') WHERE id = ?"),
+    'UPDATE notes SET updated_at = NOW()::text WHERE id = $1',
+  );
+  assert.equal(toPostgresSql("SELECT '?' AS marker, ? AS value"), "SELECT '?' AS marker, $1 AS value");
+});
 
 test.before(async () => {
   process.env.NODE_ENV = 'production';
@@ -27,25 +38,9 @@ test.before(async () => {
 test.after(async () => {
   server.closeAllConnections?.();
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  closeDb();
+  await closeDb();
   if (initialNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = initialNodeEnv;
-});
-
-test('requires a strong session secret in production', () => {
-  const previousNodeEnv = process.env.NODE_ENV;
-  const previousSessionSecret = process.env.SESSION_SECRET;
-  process.env.NODE_ENV = 'production';
-  delete process.env.SESSION_SECRET;
-
-  try {
-    assert.throws(() => createApp(), /SESSION_SECRET/);
-  } finally {
-    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previousNodeEnv;
-    if (previousSessionSecret === undefined) delete process.env.SESSION_SECRET;
-    else process.env.SESSION_SECRET = previousSessionSecret;
-  }
 });
 
 async function api(path: string, init: RequestInit = {}) {
@@ -53,67 +48,19 @@ async function api(path: string, init: RequestInit = {}) {
     ...init,
     headers: {
       'Content-Type': 'application/json',
-      ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       ...(init.headers || {}),
     },
   });
-  const setCookie = res.headers.get('set-cookie');
-  if (setCookie) {
-    if (path === '/api/auth/logout') cookieHeader = '';
-    else cookieHeader = setCookie.split(';')[0];
-  }
   const body = await res.json().catch(() => ({}));
   return { status: res.status, body, headers: res.headers };
 }
 
-test('rejects unauthenticated requests to protected endpoints', async () => {
-  const res = await api('/api/cycles/current');
-  assert.equal(res.status, 401);
-});
-
-test('registers user, bootstraps habits & projects, and logs in', async () => {
-  const reg = await api('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: 'learner@skillforge.dev',
-      password: 'StrongPassword123!',
-      fullName: 'Test Learner',
-      timezone: 'Asia/Kolkata',
-    }),
-  });
-  assert.equal(reg.status, 201);
-  assert.equal(reg.body.user.email, 'learner@skillforge.dev');
-  assert.match(reg.headers.get('set-cookie') || '', /HttpOnly/i);
-  assert.match(reg.headers.get('set-cookie') || '', /SameSite=Lax/i);
-  assert.match(reg.headers.get('set-cookie') || '', /Secure/i);
-  assert.equal((await api('/api/settings')).status, 200);
-
-  // Verify duplicate registration is rejected
-  const dup = await api('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: 'learner@skillforge.dev',
-      password: 'StrongPassword123!',
-      fullName: 'Dup',
-    }),
-  });
-  assert.equal(dup.status, 409);
-
-  const logout = await api('/api/auth/logout', { method: 'POST' });
-  assert.equal(logout.status, 200);
-  assert.equal((await api('/api/settings')).status, 401);
-
-  const login = await api('/api/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: 'LEARNER@SKILLFORGE.DEV',
-      password: 'StrongPassword123!',
-    }),
-  });
-  assert.equal(login.status, 200);
-  assert.equal(login.body.user.email, 'learner@skillforge.dev');
-  assert.match(login.headers.get('set-cookie') || '', /HttpOnly/i);
-  assert.equal((await api('/api/settings')).status, 200);
+test('opens the shared workspace without a login endpoint', async () => {
+  const settings = await api('/api/settings');
+  assert.equal(settings.status, 200);
+  assert.equal(settings.body.profile.full_name, 'Learner');
+  assert.equal((await api('/api/cycles/current')).status, 200);
+  assert.equal((await api('/api/auth/login')).status, 404);
 });
 
 test('seeds complete 4-track syllabus without aptitude section', async () => {

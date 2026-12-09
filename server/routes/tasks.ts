@@ -2,11 +2,11 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { getDb } from '../db/connection.ts';
-import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { attachWorkspaceUser, type WorkspaceRequest } from '../middleware/workspace.ts';
 import { getLocalDateString } from '../utils/dates.ts';
 
 const router = Router();
-router.use(requireAuth);
+router.use(attachWorkspaceUser);
 
 const createTaskSchema = z.object({
   trackId: z.enum(['ai', 'java', 'web', 'other']),
@@ -32,7 +32,7 @@ const updateTaskSchema = z.object({
   resourceUrl: z.string().max(500).optional(),
 });
 
-router.post('/', (req: AuthenticatedRequest, res) => {
+router.post('/', async (req: WorkspaceRequest, res) => {
   const parsed = createTaskSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid task payload', details: parsed.error.flatten() });
@@ -41,7 +41,7 @@ router.post('/', (req: AuthenticatedRequest, res) => {
 
   const db = getDb();
   const userId = req.user!.id;
-  const activeCycle = db
+  const activeCycle = await db
     .prepare("SELECT id FROM learning_cycles WHERE user_id = ? AND status = 'active' LIMIT 1")
     .get(userId) as { id: string } | undefined;
 
@@ -50,18 +50,18 @@ router.post('/', (req: AuthenticatedRequest, res) => {
     return;
   }
 
-  const settings = db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
+  const settings = await db.prepare('SELECT timezone FROM user_settings WHERE user_id = ?').get(userId) as {
     timezone: string;
   };
   const localDate = getLocalDateString(settings?.timezone || 'Asia/Kolkata');
 
-  let plan = db
+  let plan = await db
     .prepare('SELECT id FROM daily_plans WHERE user_id = ? AND cycle_id = ? AND plan_date = ? AND is_primary = 1')
     .get(userId, activeCycle.id, localDate) as { id: string } | undefined;
 
   if (!plan) {
     const planId = crypto.randomUUID();
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO daily_plans (id, user_id, cycle_id, plan_date, day_number, version, is_primary, status, main_goal)
       VALUES (?, ?, ?, ?, 1, 1, 1, 'accepted', 'Custom Daily Mission')
     `).run(planId, userId, activeCycle.id, localDate);
@@ -69,7 +69,7 @@ router.post('/', (req: AuthenticatedRequest, res) => {
   }
 
   const taskId = crypto.randomUUID();
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO daily_tasks (
       id, user_id, cycle_id, daily_plan_id, track_id, topic_id, task_date,
       title, description, task_type, expected_minutes, priority, difficulty,
@@ -92,11 +92,11 @@ router.post('/', (req: AuthenticatedRequest, res) => {
     parsed.data.resourceUrl || '',
   );
 
-  const created = db.prepare('SELECT * FROM daily_tasks WHERE id = ?').get(taskId);
+  const created = await db.prepare('SELECT * FROM daily_tasks WHERE id = ?').get(taskId);
   res.status(201).json({ task: created });
 });
 
-router.patch('/:taskId', (req: AuthenticatedRequest, res) => {
+router.patch('/:taskId', async (req: WorkspaceRequest, res) => {
   const parsed = updateTaskSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid task update', details: parsed.error.flatten() });
@@ -107,7 +107,7 @@ router.patch('/:taskId', (req: AuthenticatedRequest, res) => {
   const userId = req.user!.id;
   const taskId = String(req.params.taskId);
 
-  const existing = db
+  const existing = await db
     .prepare('SELECT * FROM daily_tasks WHERE id = ? AND user_id = ?')
     .get(taskId, userId) as
     | {
@@ -153,9 +153,8 @@ router.patch('/:taskId', (req: AuthenticatedRequest, res) => {
         ? parsed.data.expectedMinutes ?? existing.expected_minutes
         : existing.actual_minutes;
 
-  db.exec('BEGIN');
-  try {
-    db.prepare(`
+  await db.transaction(async (transaction) => {
+    await transaction.prepare(`
       UPDATE daily_tasks SET
         title = ?, description = ?, expected_minutes = ?, actual_minutes = ?,
         priority = ?, difficulty = ?, status = ?, notes = ?, resource_url = ?,
@@ -178,14 +177,14 @@ router.patch('/:taskId', (req: AuthenticatedRequest, res) => {
     );
 
     if (parsed.data.status && parsed.data.status !== existing.status) {
-      db.prepare(`
+      await transaction.prepare(`
         INSERT INTO task_history (id, user_id, cycle_id, task_id, previous_status, new_status, event_type)
         VALUES (?, ?, ?, ?, ?, ?, 'user_status_change')
       `).run(crypto.randomUUID(), userId, existing.cycle_id, taskId, existing.status, nextStatus);
 
       // When transitioning into completed for the first time, record study session + update topic progress (if linked)
       if (nextStatus === 'completed' && existing.status !== 'completed') {
-        db.prepare(`
+        await transaction.prepare(`
           INSERT INTO study_sessions (id, user_id, cycle_id, track_id, topic_id, task_id, session_date, duration_minutes, notes)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
@@ -201,7 +200,7 @@ router.patch('/:taskId', (req: AuthenticatedRequest, res) => {
         );
 
         if (existing.topic_id) {
-          db.prepare(`
+          await transaction.prepare(`
             INSERT INTO topic_progress (id, user_id, cycle_id, topic_id, status, time_spent_minutes, confidence, updated_at)
             VALUES (?, ?, ?, ?, 'practicing', ?, 3, datetime('now'))
             ON CONFLICT(user_id, cycle_id, topic_id) DO UPDATE SET
@@ -213,13 +212,9 @@ router.patch('/:taskId', (req: AuthenticatedRequest, res) => {
       }
     }
 
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+    });
 
-  const updated = db.prepare('SELECT * FROM daily_tasks WHERE id = ?').get(taskId);
+  const updated = await db.prepare('SELECT * FROM daily_tasks WHERE id = ?').get(taskId);
   res.json({ task: updated });
 });
 
